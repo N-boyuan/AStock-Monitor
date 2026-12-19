@@ -211,23 +211,12 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
 
 .heading h2{display:flex;align-items:center;font-size:23px}
 .widget{min-width:0;scroll-margin-top:12px}
-.overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
-#basic{grid-column:1/-1}
+.overview{display:block}
 .overview .heading{margin:22px 0 14px}
 .overview .heading h2{font-size:20px}
-.overview .widget:not(.enlarged) .surface{height:clamp(226px,27vh,320px)}
-.overview :is(#money,#breadth){--edge:18px}
-.overview :is(#money,#breadth):not(.enlarged) .stats{grid-template-columns:1fr 1fr;padding:14px 0;row-gap:12px}
-.overview :is(#money,#breadth) .stats>div:nth-child(3){border:0}
-.overview :is(#money,#breadth) .toolbar{flex-wrap:wrap;gap:6px}
-.overview :is(#money,#breadth) .controls{gap:5px}
-.overview :is(#money,#breadth) .legend{gap:12px;flex-wrap:wrap}
-.overview :is(#money,#breadth) .value strong{font-size:21px}
+.overview .widget:not(.enlarged) .surface{height:clamp(265px,32vh,380px)}
 .overview .widget:not(.enlarged) [data-ref="navigator"]{height:34px}
 .overview [data-ref="description"]{font-size:12px;padding:9px 0}
-@media(max-width:950px){
- .overview{display:block}
-}
 @media(max-width:720px){
  .heading h2,.overview .heading h2{font-size:19px}
  .overview .heading{margin:15px 0 10px}

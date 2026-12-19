@@ -111,7 +111,9 @@ function mountChart(tab){
   const diff=i=>value(i)!=null&&value(i-1)!=null?value(i)-value(i-1):null;
   const change=i=>diff(i)!=null&&value(i-1)>0?diff(i)/value(i-1)*100:null;
   const dateRange=()=>get(first)[0]+" 至 "+get(last)[0];
-  const fmt=(v,m=metric)=>v==null?"—":["笔","家","板"].includes(m.unit)?String(v):v.toFixed(m.unit==="倍"&&Math.abs(v)<1?4:2);
+  const fmt=(v,m=metric)=>v==null?"—":["笔","家","板"].includes(m.unit)?String(v):
+    v.toFixed(m.key==="pb"||(m.key==="roe"&&m.source==="海龟投资")||(m.unit==="倍"&&Math.abs(v)<1)?4:2);
+  const sampled=()=>metric.key==="pb"||metric.key==="roe";
   const prefix=()=>benchmarkNames[metric.info]&&metric.group!=="相对强度"?benchmarkNames[metric.info]:"";
   const title=()=>[prefix(),metric.label].filter(Boolean).join(" · ");
   const formatDiff=i=>diff(i)==null?"—":(diff(i)>0?"+":"")+fmt(diff(i));
@@ -149,9 +151,10 @@ function mountChart(tab){
       document.getElementById("asOf").textContent="数据截至 "+to;
       setSource(metric.source,metric.info);
     }
-    const note=(groupTitle?metric.source+" · ":"")+metric.desc+" 数据覆盖 "+points[0][0]+" 至 "+to+"。";
+    const note=(groupTitle?metric.source+" · ":"")+metric.desc+" 数据覆盖 "+points[0][0]+" 至 "+to+"。"+
+      (sampled()&&to<PE_DATA.asOf?" 本指标尚未更新至最新指数交易日。":"");
     text("description",note);
-    $("surface").setAttribute("aria-label",title()+"，按左右键查看相邻交易日");
+    $("surface").setAttribute("aria-label",title()+"，按左右键查看相邻观测值");
     $("chart").setAttribute("aria-label",title());
     all(".unit").forEach(el=>el.textContent=metric.unit);
     const five=days[end]-days[0]>=1810*dayMs;
@@ -198,12 +201,14 @@ function mountChart(tab){
     median=n?(sorted[Math.floor(n/2)]+sorted[Math.floor((n-1)/2)])/2:null;
     const rank=n?100*sorted.filter(v=>v<=value(latest)).length/n:0;
     hi=first+vals.indexOf(sorted[n-1]);lo=first+vals.indexOf(sorted[0]);
-    text("lastLabel",n&&latest<last?"最近有效值 · "+get(latest)[0]:last===end?"最新值":"期末值");
+    const estimate=metric.key==="roe"&&metric.source==="海龟投资";
+    text("lastLabel",(n&&latest<last?"最近有效值 · "+get(latest)[0]:last===end?"最新值":"期末值")+
+       (estimate?" · 估算":""));
     text("last",n?fmt(value(latest)):"—");
     const delta=diff(latest);
     $("delta").className=color(delta);
     text("delta",n&&delta!=null?(metric.key==="pe"?signed(change(latest))+"%":formatDiff(latest)+(metric.unit==="%"?" 个百分点":"")):"");
-    $("delta").title="较前一交易日 "+dayChange(latest);
+    $("delta").title=(sampled()?"较上次观测 ":"较前一交易日 ")+dayChange(latest);
     text("rankLabel",days[last]-days[first]>=1810*dayMs?"五年分位":"区间分位");
     text("rank",n?fixed(rank):"—");
     root.querySelector(".meter i").style.width=rank+"%";
@@ -212,7 +217,7 @@ function mountChart(tab){
     }
     root.querySelector(".solid").textContent=metric.label+"（"+metric.unit+"）";
     $("median").querySelector("b").textContent=fmt(median);
-    text("range",dateRange());text("count",n.toLocaleString("en-US")+" 个有效交易日");
+    text("range",dateRange());text("count",n.toLocaleString("en-US")+(sampled()?" 个观测值":" 个有效交易日"));
     all('[data-ref="periods"] button').forEach(b=>b.setAttribute("aria-pressed",+b.dataset.month===period));
     draw();supplement();
   }
@@ -300,8 +305,9 @@ function mountChart(tab){
     cursor.style.left=x+"px";
     cursor.firstChild.style.top=(y-20)+"px";
     cursor.firstChild.hidden=value(i)==null;
-    tip.innerHTML="<b>"+get(i)[0]+"</b><div>"+metric.label+"<b>"+fmt(value(i))+" "+metric.unit+"</b></div><div>日变化<b class='"+color(diff(i))+"'>"+dayChange(i)+"</b></div>"+
-      (metric.key==="pe"?"<div>收盘点位<b>"+fixed(get(i)[2])+"</b></div>":"");
+    tip.innerHTML="<b>"+get(i)[0]+"</b><div>"+metric.label+"<b>"+fmt(value(i))+" "+metric.unit+"</b></div><div>"+(sampled()?"较上次观测":"日变化")+"<b class='"+color(diff(i))+"'>"+dayChange(i)+"</b></div>"+
+      (metric.key==="pe"?"<div>收盘点位<b>"+fixed(get(i)[2])+"</b></div>":"")+
+      (metric.key==="roe"&&get(i)[3]!=null?"<div>市净率<b>"+get(i)[2].toFixed(4)+" 倍</b></div><div>估算用滚动市盈率<b>"+get(i)[3].toFixed(4)+" 倍</b></div>":"");
     const w=tip.offsetWidth;
     tip.style.left=clamp(x+w+16<$("surface").clientWidth?x+16:x-w-16,0,$("surface").clientWidth-w)+"px";
     tip.style.top=clamp(y-60,0,$("surface").clientHeight-tip.offsetHeight-20)+"px";
@@ -335,9 +341,10 @@ function mountChart(tab){
     return nearest(days[0]+(e.clientX-rect.left)/rect.width*(days[end]-days[0]),0,end);
   }
   function resize(edge,i){
-    if(end<5)return;
-    if(edge==="left")first=clamp(i,0,last-5);
-    else last=clamp(i,first+5,end);
+    const span=end<6?1:5;
+    if(end<1)return;
+    if(edge==="left")first=clamp(i,0,last-span);
+    else last=clamp(i,first+span,end);
     period=first===0&&last===end?0:-1;
     render();
   }

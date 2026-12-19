@@ -28,6 +28,9 @@ def main(action):
         if parent:
             for name in FILES:
                 cloud = git("show", f"{parent}:{name}")
+                # 初次升级时，旧分支只有市盈率，不能覆盖新版估值快照。
+                if name == "website/data.js" and b'"fundamentals":' not in cloud:
+                    continue
                 if date_of(cloud) >= date_of(Path(name).read_bytes()):
                     Path(name).write_bytes(cloud)
         return

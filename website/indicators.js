@@ -48,13 +48,25 @@ function daily(tab, group, specs, note=marketNote){
 function addBenchmark(code){
   const p=benchmarks[code], src=code.startsWith("39")?"BaoStock":"中证指数";
   const cols=indexFeatures(p);
-  for(const key of ["pe","earn","price","ret","vol","macd","rsi","peak","bias","slope",...[5,10,20,60,120,250].map(n=>"avg"+n)]){
+  for(const key of ["pe","pb","roe","price","ret","vol","macd","rsi","peak","bias","slope",...[5,10,20,60,120,250].map(n=>"avg"+n)]){
     delete catalogData.basic?.[key];
     delete catalogData.style?.[key];
   }
   if(p.some(row=>row[1]!=null)){
     collect("basic","指数估值","pe","滚动市盈率","倍","指数公司公布的 PE-TTM，采用最近十二个月盈利。",p,src,code);
-    collect("basic","指数估值","earn","盈利收益率","%","滚动市盈率的倒数 × 100，仅衡量相对估值。",p.map(([d,v,c])=>[d,v?100/v:null,c]),src,code);
+    const data=window.PE_DATA.fundamentals?.[code];
+    if(data?.rows.length){
+      const direct=data.provider==="danjuan";
+      const provider=direct?"雪球基金":"海龟投资";
+      const dates=data.rows;
+      const sample=direct?"历史以周度采样为主。":"按交易日更新。";
+      const roeNote=direct?"取数据源公布的指数净资产收益率，反映成分公司整体盈利能力。":
+        "估算值，按同日市净率除以同源滚动市盈率计算。页面的滚动市盈率来自中证指数，口径可能不同。估算结果受原始数值舍入影响。";
+      collect("basic","指数估值","pb","市净率","倍","反映成分股市值相对账面净资产的水平。"+sample,
+        dates.map(([d,pb])=>[d,pb]),provider,code);
+      collect("basic","指数估值","roe","净资产收益率","%",roeNote+sample,
+        dates.map(([d,pb,roe,pe])=>[d,roe,pb,pe]),provider,code);
+    }
   }
   const specs=[
     ["price","指数收盘","点","每日收盘点位。"],["ret","指数涨跌幅","%","相对前一交易日收盘点位的变化。"],

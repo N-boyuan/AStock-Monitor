@@ -18,6 +18,7 @@ class SnapshotTests(unittest.TestCase):
         payload = json.loads(update.TARGET.read_text(encoding="utf-8").removeprefix(update.PREFIX).rstrip(";\n"))
         cls.end = date.fromisoformat(payload["asOf"])
         cls.data = payload["series"]
+        cls.fundamentals = payload["fundamentals"]
         cls.rows = {code: [update.csindex.IndexValuation(date.fromisoformat(d), pe, close)
                            for d, pe, close in points] for code, points in cls.data.items()}
 
@@ -25,6 +26,38 @@ class SnapshotTests(unittest.TestCase):
         for code, points in self.data.items():
             with patch.object(update.csindex, "valuation_history", return_value=self.rows[code]):
                 self.assertEqual(update.chart_rows(code, self.end), points)
+
+    def test_fundamentals(self):
+        self.assertEqual(set(self.fundamentals), set(self.data))
+        for code, item in self.fundamentals.items():
+            days = [p[0] for p in item["rows"]]
+            self.assertTrue(days)
+            self.assertEqual(days, sorted(set(days)))
+            self.assertTrue(set(days) <= {p[0] for p in self.data[code]})
+            for day, pb, roe, pe in item["rows"]:
+                self.assertGreater(pb, 0)
+                if item["provider"] == "danjuan":
+                    self.assertIsNone(pe)
+                else:
+                    self.assertAlmostEqual(roe, pb*100/pe, places=5)
+
+    def test_short_history_accumulates(self):
+        src = update.index_fundamentals
+        old = {"provider":"haigui","rows":[["2026-12-17",1,10,10]]}
+        data = {"index":{"ts_code":"932000.CSI"},
+                "history":[{"trade_date":"2026-12-18","pb":"2.2","pe_ttm":"20"}]}
+        with patch.object(src, "_read", return_value=data):
+            result = src.history("932000", {"2026-12-17","2026-12-18"}, old)
+        self.assertEqual(result["rows"], old["rows"] + [["2026-12-18",2.2,11,20]])
+
+    def test_match_sample_dates(self):
+        src = update.index_fundamentals
+        data = [{"data":{"index_eva_pb_growths":[{"ts":1797523200000,"pb":1.3683}]}},
+                {"data":{"index_eva_roe_growths":[{"ts":1797436800000,"roe":.09},
+                                                   {"ts":1797523200000,"roe":.1038}]}}]
+        with patch.object(src, "_read", side_effect=data):
+            result = src.history("000300", {"2026-12-17","2026-12-18"})
+        self.assertEqual(result["rows"], [["2026-12-18",1.3683,10.38,None]])
 
     def test_bad_rows(self):
         rows = self.rows["000001"]

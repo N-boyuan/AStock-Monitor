@@ -15,7 +15,7 @@ from pathlib import Path
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.data import csindex
+from src.data import csindex, index_fundamentals
 from src.data.storage import CN, WORKSPACE, atomic
 
 TARGET = Path(__file__).resolve().with_name("data.js")
@@ -48,7 +48,26 @@ def chart_rows(code, end):
     return [[p.day.isoformat(), p.pe_ttm, p.close] for p in points]
 
 
-def save(series, target=TARGET):
+def refresh_fundamentals(series, previous):
+    """各指数独立更新，接口暂不可用时仍能发布其他指数和行情。"""
+    result = {}
+    for code, name in INDICES.items():
+        days = {p[0] for p in series[code]}
+        try:
+            item = index_fundamentals.history(code, days, previous.get(code))
+        except (OSError, ValueError, KeyError, TypeError, OverflowError) as exc:
+            print(f"{name} 市净率和净资产收益率暂未更新，沿用已有记录。{exc}", flush=True)
+            if code not in previous:
+                raise
+            item = dict(previous[code], rows=[r for r in previous[code]["rows"] if r[0] in days])
+            if not item["rows"]:
+                raise
+        result[code] = item
+        print(f"{name} 估值 {len(item['rows'])} 条，最新 {item['rows'][-1][0]}", flush=True)
+    return result
+
+
+def save(series, target=TARGET, *, fundamentals=None):
     # 跨指数对齐，尚未全部发布时不混用不同截止日。
     dates = [p[0] for p in series["000001"]]
     if any([p[0] for p in series[code]] != dates for code in INDICES):
@@ -59,7 +78,10 @@ def save(series, target=TARGET):
             raise ValueError("拒绝用较旧行情覆盖已有快照")
         if {p[0] for p in old["series"]["000001"] if p[0] >= dates[0]} - set(dates):
             raise ValueError("本次缺少已记录的交易日，保留原快照")
-    write_js(target, PREFIX, dict(asOf=dates[-1], series=series))
+    payload = dict(asOf=dates[-1], series=series)
+    if fundamentals is not None:
+        payload["fundamentals"] = fundamentals
+    write_js(target, PREFIX, payload)
 
 
 def write_js(target, prefix, payload):
@@ -175,7 +197,8 @@ def main(args):
             rows = chart_rows(code, end)
             series[code] = rows
             print(f"{name}  {len(rows)} 条  最新 {rows[-1][0]}  PE-TTM {rows[-1][1]:.2f} 倍", flush=True)
-        save(series)
+        previous = snapshot(TARGET, PREFIX).get("fundamentals", {}) if TARGET.exists() else {}
+        save(series, fundamentals=refresh_fundamentals(series, previous))
     market(series, offline=args.offline, rebuild=args.rebuild, batch=args.batch)
     if args.ci_cache:
         for path in (TARGET,PANEL):

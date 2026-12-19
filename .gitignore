@@ -46,6 +46,7 @@ __pycache__/
 !/src/data/baostock_api.py
 !/src/data/csindex.py
 !/src/data/eastmoney.py
+!/src/data/index_fundamentals.py
 !/src/data/market_panel.py
 !/src/data/quote_cache.py
 !/src/data/stock_days.py
