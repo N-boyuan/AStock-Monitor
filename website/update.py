@@ -109,7 +109,9 @@ def market(series, *, offline=False, rebuild=False, batch=None):
     day = date.fromisoformat(series["000001"][-1][0])
     if old.get("asOf", "") > str(day):
         raise ValueError("拒绝回退市场面板日期")
-    if not rebuild and old.get("sectorDays") and old.get("asOf")==str(day) and not old.get("warnings"):
+    if (not rebuild and old.get("sectorDays") and old.get("industries")
+            and all("history" in item for item in old["industries"])
+            and old.get("asOf")==str(day) and not old.get("warnings")):
         print("市场面板已更新至", day)
         return
     from src.data.stock_days import Quotes
@@ -145,7 +147,7 @@ def market(series, *, offline=False, rebuild=False, batch=None):
         classes = optional("行业", lambda:source.industry_history(quotes, dates), None)
         names = optional("简称", lambda:quotes.market_names(day), old.get("names", {}))
         result = market_history(source.daily_batches(quotes, dates),
-                                classes[day] if classes else {}, classifications=classes)
+                                classes[day] if classes else {}, classifications=classes, previous=old)
         if [r["day"] for r in result["rows"]] != list(map(str,dates)):
             raise ValueError("市场交易日期不齐")
         result["asOf"] = str(day)

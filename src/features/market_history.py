@@ -82,22 +82,52 @@ def overview(stocks):
     return r
 
 
-def industry_changes(stocks, sectors):
-    """按当期分类计算有效交易股票的日涨跌幅等权平均，缺席的行业不填零。"""
+def industry_metrics(stocks, sectors, market_amount):
+    """每日按生效分类分组。成交额占比分母含未分类的有效股票，金额统一为亿元。"""
     groups = defaultdict(list)
     for code, stock in stocks.items():
         if code in sectors:
-            groups[sectors[code]].append(stock["change_pct"])
-    return {name: fmean(values) for name, values in groups.items()}
+            groups[sectors[code]].append(stock)
+    result = {}
+    for name, rows in groups.items():
+        amount = sum(p["amount"] for p in rows)/1e8
+        flags = [p["above20"] for p in rows if p["above20"] is not None]
+        result[name] = dict(daily=fmean(p["change_pct"] for p in rows),
+                            amount=amount, share=percent(amount, market_amount),
+                            up=percent(sum(p["change_pct"]>0 for p in rows), len(rows)),
+                            ma20=percent(sum(flags), len(flags)))
+    return result
 
 
-def industries_today(stocks, sectors, changes):
+def industry_index(days, returns, previous_days, previous):
+    """固定基日收盘为 1000 点。历史窗口滚动时用重叠日续算，不按显示范围重置。"""
+    prior = dict(zip(previous_days, previous.get("history", {}).get("index", [])))
+    base = previous.get("baseDay") or next(d for d, r in zip(days, returns) if r is not None)
+    result = []
+    level = None
+    for day, change in zip(days, returns):
+        if day < base or change is None:
+            # 无行业行情时断开，未知收益不视为零。
+            level = None
+        elif day == base:
+            level = 1000.0
+        elif level is None:
+            level = prior.get(day)
+        else:
+            level *= 1 + change/100
+        result.append(level)
+    return base, result
+
+
+def industries_today(stocks, sectors, changes, days, previous):
     """最新截面与曲线使用同一套行业日收益。跨日按日再平衡复利计算。"""
     groups = defaultdict(list)
     for code in stocks:
         if code in sectors:
             groups[sectors[code]].append(code)
     result = []
+    old = {item["name"]:item for item in previous.get("industries", [])}
+    previous_days = previous.get("sectorDays", [])
     for name, codes in groups.items():
         rows = [stocks[c] for c in codes]
         out = dict(name=name, n=len(rows), amount=sum(p["amount"] for p in rows)/1e8,
@@ -105,7 +135,21 @@ def industries_today(stocks, sectors, changes):
                    pb=med(p["pb"] for p in rows if p["pb"]>0),
                    up=percent(sum(p["change_pct"]>0 for p in rows),len(rows)),
                    boards=sum(p["level"]>0 for p in rows), turn=median(p["turn"] for p in rows))
-        out["daily"] = [row.get(name) for row in changes]
+        samples = [row.get(name, {}) for row in changes]
+        out["daily"] = [row.get("daily") for row in samples]
+        prior = old.get(name, {})
+        base, levels = industry_index(days, out["daily"], previous_days, prior)
+        history = {"index":levels}
+        for key in ("amount","share","up","ma20"):
+            values = [row.get(key) for row in samples]
+            if key == "ma20":
+                # 缓存滚动时，预热窗口内可沿用同日已计算的有效值。
+                known = dict(zip(previous_days, prior.get("history", {}).get(key, [])))
+                for i in range(min(19,len(days))):
+                    if values[i] is None and samples[i]:
+                        values[i] = known.get(days[i])
+            history[key] = [round(v,6) if v is not None else None for v in values]
+        out.update(baseDay=base, history=history)
         for n in (1,5,10,20,60):
             window = out["daily"][-n:]
             out[str(n)] = (100*(prod(1+p/100 for p in window)-1)
@@ -114,7 +158,7 @@ def industries_today(stocks, sectors, changes):
     return result
 
 
-def market_history(batches, sectors, *, classifications=None):
+def market_history(batches, sectors, *, classifications=None, previous=None):
     """传入逐日分类时可生成行业趋势，仅有截止日分类时只计算最新截面。"""
     changes = []
     """逐日处理。价格跨除权时用今日前收衔接此前价格，仅为历史均线、新高低计算服务。"""
@@ -142,9 +186,12 @@ def market_history(batches, sectors, *, classifications=None):
             prices.append((close,high,low))
             if len(prices)>251:
                 del prices[0]
+            above20 = None
             for n, flags in above.items():
                 if len(prices)>=n:
                     flags.append(close*n>sum(p[0] for p in prices[-n:])+1e-8)
+                    if n == 20:
+                        above20 = flags[-1]
 
             # 排除风险警示、首次出现的前五日及超出常规限幅的特殊报价。
             if age[c]>5 and not b.st:
@@ -163,12 +210,12 @@ def market_history(batches, sectors, *, classifications=None):
                              pb=float(b.pb_mrq), ps=float(b.ps_ttm) if b.ps_ttm else None,
                              gap=round(100*(op/pre-1),7), intra=100*(close/op-1),
                              fade=high>=pre*1.05 and close<=pre, bounce=low<=pre*.95 and close>=pre,
-                             level=levels.get(c,0))
+                             level=levels.get(c,0), above20=above20)
         if not stocks:
             raise ValueError(f"{day} 无有效交易行情")
         r = overview(stocks)
         if classifications is not None:
-            changes.append(industry_changes(stocks, classifications[day]))
+            changes.append(industry_metrics(stocks, classifications[day], r["amount"]))
         diff = r["up"]-r["down"]
         adl += diff
         fast += (diff-fast)*.10
@@ -215,6 +262,7 @@ def market_history(batches, sectors, *, classifications=None):
         data.append(r)
         r["temperature"] = sentiment(data[-60:])
     if not changes:
-        changes.append(industry_changes(stocks, sectors))
-    return dict(rows=data, ladder=ladder, industries=industries_today(stocks, sectors, changes),
-                sectorDays=[r["day"] for r in data[-len(changes):]])
+        changes.append(industry_metrics(stocks, sectors, r["amount"]))
+    days = [r["day"] for r in data[-len(changes):]]
+    return dict(rows=data, ladder=ladder, industries=industries_today(stocks, sectors, changes, days, previous or {}),
+                sectorDays=days)

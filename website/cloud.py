@@ -31,6 +31,9 @@ def main(action):
                 # 初次升级时，旧分支只有市盈率，不能覆盖新版估值快照。
                 if name == "website/data.js" and b'"fundamentals":' not in cloud:
                     continue
+                # 旧快照仅含行业日收益，不能覆盖已补齐历史行业指标的版本。
+                if name == "website/market.js" and b'"baseDay":' not in cloud:
+                    continue
                 if date_of(cloud) >= date_of(Path(name).read_bytes()):
                     Path(name).write_bytes(cloud)
         return

@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from website import update
+from src.features.market_history import industry_index, industry_metrics
 
 
 class SnapshotTests(unittest.TestCase):
@@ -104,6 +105,44 @@ class SnapshotTests(unittest.TestCase):
                     self.assertIsNone(industry[str(n)])
                 else:
                     self.assertAlmostEqual(industry[str(n)], 100*(prod(1+v/100 for v in values)-1))
+
+    def test_sector_history(self):
+        panel = update.snapshot(update.PANEL, update.PANEL_PREFIX)
+        days = panel["sectorDays"]
+        totals = {row["day"]:row["amount"] for row in panel["rows"]}
+        for item in panel["industries"]:
+            data = item["history"]
+            for field in ("index","amount","share","up","ma20"):
+                self.assertEqual(len(data[field]),len(days))
+            self.assertAlmostEqual(data["amount"][-1],item["amount"],places=5)
+            self.assertAlmostEqual(data["up"][-1],item["up"],places=5)
+            for i,day in enumerate(days):
+                for field in ("share","up","ma20"):
+                    v = data[field][i]
+                    self.assertTrue(v is None or 0 <= v <= 100)
+                if day in totals and data["amount"][i] is not None:
+                    self.assertAlmostEqual(data["share"][i],100*data["amount"][i]/totals[day],places=5)
+                if day == item["baseDay"]:
+                    self.assertEqual(data["index"][i],1000)
+                if i and data["index"][i-1] is not None and item["daily"][i] is not None:
+                    self.assertAlmostEqual(data["index"][i],data["index"][i-1]*(1+item["daily"][i]/100))
+
+    def test_sector_rollover(self):
+        days = ["2026-05-20","2026-05-21","2026-05-22"]
+        base, levels = industry_index(days,[7,10,-10],[],{})
+        self.assertEqual(levels,[1000,1100,990])
+        prior = {"baseDay":base,"history":{"index":levels}}
+        shifted, values = industry_index(days[1:]+["2026-05-25"],[10,-10,5],days,prior)
+        self.assertEqual(shifted,base)
+        self.assertEqual(values,[1100,990,1039.5])
+
+    def test_sector_denominators(self):
+        stocks = {"a":dict(change_pct=1, amount=2e8, above20=True),
+                  "b":dict(change_pct=0, amount=1e8, above20=None),
+                  "c":dict(change_pct=-1, amount=3e8, above20=False)}
+        rows = industry_metrics(stocks,{"a":"甲","b":"甲"},6)
+        self.assertEqual(rows["甲"],dict(daily=.5,amount=3,share=50,up=50,ma20=100))
+        self.assertIsNone(industry_metrics(stocks,{"b":"乙"},6)["乙"]["ma20"])
 
     def test_atomic_save(self):
         with tempfile.TemporaryDirectory() as tmp:
