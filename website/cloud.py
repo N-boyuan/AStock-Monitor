@@ -1,0 +1,57 @@
+"""供 Actions 在项目根目录运行。snapshots 分支只保存两份已公开的网页数据。"""
+import argparse
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+FILES = ("website/data.js", "website/market.js")
+REF = "refs/heads/snapshots"
+
+
+def git(*args, env=None):
+    return subprocess.check_output(["git", *args], env=env)
+
+
+def date_of(content):
+    return json.loads(content.split(b"=", 1)[1].rstrip(b";\r\n"))["asOf"]
+
+
+def main(action):
+    parent = None
+    if git("ls-remote", "--heads", "origin", REF).strip():
+        git("fetch", "--depth=1", "origin", REF)
+        parent = git("rev-parse", "FETCH_HEAD").decode().strip()
+    if action == "restore":
+        if parent:
+            for name in FILES:
+                cloud = git("show", f"{parent}:{name}")
+                if date_of(cloud) >= date_of(Path(name).read_bytes()):
+                    Path(name).write_bytes(cloud)
+        return
+
+    # 单独建立临时索引，避免提交源码、原始行情、日志或运行环境。
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp)/"index"))
+        git("add", "--", *FILES, env=env)
+        tree = git("write-tree", env=env).decode().strip()
+    if parent:
+        if tree == git("rev-parse", f"{parent}^{{tree}}").decode().strip():
+            print("网页快照未变化")
+            return
+        for name in FILES:
+            if date_of(git("show", f"{parent}:{name}")) > date_of(Path(name).read_bytes()):
+                raise ValueError("拒绝发布更早的行情")
+    args = ["-p", parent] if parent else []
+    commit = git("-c", "user.name=github-actions[bot]", "-c",
+                 "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+                 "commit-tree", tree, *args, "-m", "Refresh market snapshots").decode().strip()
+    git("push", "origin", f"{commit}:{REF}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("restore","save"))
+    main(parser.parse_args().action)

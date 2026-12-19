@@ -1,0 +1,85 @@
+"""使用内置快照，离线验证更新边界和异常数据保护。"""
+import json
+from math import prod
+import sys
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from website import update
+
+
+class SnapshotTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        payload = json.loads(update.TARGET.read_text(encoding="utf-8").removeprefix(update.PREFIX).rstrip(";\n"))
+        cls.end = date.fromisoformat(payload["asOf"])
+        cls.data = payload["series"]
+        cls.rows = {code: [update.csindex.IndexValuation(date.fromisoformat(d), pe, close)
+                           for d, pe, close in points] for code, points in cls.data.items()}
+
+    def test_dates_and_values(self):
+        for code, points in self.data.items():
+            with patch.object(update.csindex, "valuation_history", return_value=self.rows[code]):
+                self.assertEqual(update.chart_rows(code, self.end), points)
+
+    def test_bad_rows(self):
+        rows = self.rows["000001"]
+        for bad in ([], rows[:500], rows[:-15], rows[:20] + rows[40:]):
+            with patch.object(update.csindex, "valuation_history", return_value=bad):
+                with self.assertRaises(ValueError):
+                    update.chart_rows("000001", self.end)
+
+    def test_missing_pe_after_start(self):
+        rows = self.rows["932000"][:]
+        rows[-2] = rows[-2]._replace(pe_ttm=None)
+        with patch.object(update.csindex, "valuation_history", return_value=rows):
+            with self.assertRaises(ValueError):
+                update.chart_rows("932000", self.end)
+
+    def test_market_snapshot(self):
+        panel = update.snapshot(update.PANEL, update.PANEL_PREFIX)
+        days = [r["day"] for r in panel["rows"]]
+        self.assertEqual(days, sorted(set(days)))
+        self.assertEqual(days[-1], panel["asOf"])
+        self.assertLessEqual(days[-1], self.end.isoformat())
+        for r in panel["rows"]:
+            self.assertEqual(r["up"] + r["flat"] + r["down"], r["n"])
+            cr = [r[k] for k in ("cr10", "cr20", "cr50", "cr100", "crtop")]
+            self.assertEqual(sorted(cr), cr)
+            self.assertLessEqual(cr[-1], 100.00001)
+            if "limit_up" in r:
+                self.assertEqual(r["limit_up"], len(panel["ladder"][r["day"]]))
+                self.assertEqual(r["limit_up"], r["board1"] + r["chain"])
+            if r.get("temperature") is not None:
+                self.assertTrue(0 <= r["temperature"] <= 100)
+        self.assertNotIn("strategies", panel)
+        self.assertNotIn("positive_pe_median", panel["rows"][-1])
+        sector_days = panel["sectorDays"]
+        self.assertTrue(sector_days)
+        self.assertEqual(sector_days, sorted(set(sector_days)))
+        self.assertEqual(sector_days[-1], panel["sectorDay"])
+        self.assertTrue(panel["industries"])
+        for industry in panel["industries"]:
+            self.assertEqual(len(industry["daily"]), len(sector_days))
+            for n in (1,5,10,20,60):
+                values = industry["daily"][-n:]
+                if None in values or len(values) < n:
+                    self.assertIsNone(industry[str(n)])
+                else:
+                    self.assertAlmostEqual(industry[str(n)], 100*(prod(1+v/100 for v in values)-1))
+
+    def test_atomic_save(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "data.js"
+            update.save(self.data, path)
+            original = path.read_bytes()
+            for bad in (dict(self.data, **{"000300": self.data["000300"][:-1]}),
+                        {k: v[:-1] for k,v in self.data.items()},
+                        {k: v[:12]+v[13:] for k,v in self.data.items()}):
+                with self.assertRaises(ValueError):
+                    update.save(bad, path)
+                self.assertEqual(path.read_bytes(), original)

@@ -1,0 +1,82 @@
+name: Update market and deploy Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    # UTC. The default daily run is 18:23 in China.
+    - cron: '17 * * * *'
+    - cron: '23 10 * * *'
+    - cron: '43 10 * * 5'
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.schedule == '17 * * * *' && vars.PE_FREQUENCY == 'hourly') ||
+      (github.event.schedule == '23 10 * * *' && (vars.PE_FREQUENCY == 'daily' || vars.PE_FREQUENCY == '')) ||
+      (github.event.schedule == '43 10 * * 5' && vars.PE_FREQUENCY == 'weekly')
+    concurrency: market-refresh
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            src/backtests/cache/market.duckdb
+            workspace/market/data
+          key: daily-bars-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: daily-bars-v2-
+      - name: Refresh and verify daily market data
+        run: |
+          python website/cloud.py restore
+          python website/update.py
+          python -m unittest discover -s website/tests
+          python website/cloud.py save
+
+  publish:
+    needs: refresh
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || needs.refresh.result == 'success')
+    concurrency: market-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Check and stage public assets
+        run: |
+          python website/cloud.py restore
+          python -m unittest discover -s tests -p test_csindex.py
+          python -m unittest discover -s website/tests
+          mkdir -p "$RUNNER_TEMP/pe-site"
+          cp website/{index.html,style.css,logo.svg,app.js,data.js,market.js,indicators.js,sectors.js} "$RUNNER_TEMP/pe-site/"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pe-site
+      - id: deploy
+        uses: actions/deploy-pages@v4

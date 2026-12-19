@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>A股市场观察</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="data.js"></script>
+  <script defer src="market.js"></script>
+  <script defer src="indicators.js"></script>
+  <script defer src="sectors.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 13.5a9 9 0 1 1-10.4-10.3 7.2 7.2 0 0 0 10.4 10.3Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></symbol>
+  </svg>
+  <header><div class="wrap top">
+    <div class="brand"><img src="logo.svg" width="33" height="33" alt="">市场观察</div>
+    <nav id="tabs" aria-label="市场分析"></nav>
+    <div class="tools"><span id="asOf" aria-live="polite">正在加载行情</span>
+      <button class="icon" id="theme" aria-label="切换深浅主题" title="切换深浅主题"><svg><use href="#moon"/></svg></button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <div id="warning" hidden></div>
+    <div id="sectorPage" hidden></div>
+    <noscript>请启用 JavaScript 查看市场图表。</noscript>
+    <div id="analytics"></div>
+    <template id="chartTemplate">
+    <div class="heading">
+      <h2><span data-ref="metricTitle"></span><button data-ref="help" class="icon" title="指标说明" aria-label="指标说明"><svg><use href="#info"/></svg></button></h2>
+      <div class="pickers">
+        <select data-ref="indices" aria-label="选择指数"></select>
+        <select data-ref="metric" aria-label="切换指标"></select>
+      </div>
+    </div>
+    <div data-ref="highlights"></div>
+    <section class="panel" data-ref="chart" aria-label="指数滚动市盈率">
+      <div class="stats">
+        <div><div class="label" data-ref="lastLabel">最新市盈率 <span>PE-TTM</span></div>
+          <div class="value"><strong data-ref="last">—</strong><span class="unit"></span><small data-ref="delta"></small></div></div>
+        <div><div class="label" data-ref="rankLabel">五年分位</div>
+          <div class="value"><strong data-ref="rank">—</strong> % <div class="meter"><i></i></div></div></div>
+        <div><div class="label">区间最高</div>
+          <div class="value"><strong data-ref="high">—</strong><span class="unit"></span><time data-ref="highDay"></time></div></div>
+        <div><div class="label">区间最低</div>
+          <div class="value"><strong data-ref="low">—</strong><span class="unit"></span><time data-ref="lowDay"></time></div></div>
+      </div>
+      <div class="plot">
+        <div class="toolbar">
+          <div class="legend"><span class="solid">市盈率</span><button data-ref="median" aria-pressed="true" title="显示或隐藏区间中位数">中位数 <b></b></button></div>
+          <div class="controls">
+            <div data-ref="periods" role="group" aria-label="时间范围"></div>
+            <button class="icon" data-ref="expandChart" aria-label="放大图表" title="放大图表"><svg><use href="#expand"/></svg></button>
+          </div>
+        </div>
+        <div class="surface" data-ref="surface" tabindex="0" role="group" aria-label="每日市盈率曲线，可按左右方向键查看相邻交易日">
+          <svg data-ref="graph" aria-hidden="true"></svg>
+          <div data-ref="cursor" hidden><i></i></div><div data-ref="tip" hidden></div>
+        </div>
+        <div data-ref="navigator">
+          <svg data-ref="preview" aria-hidden="true"></svg>
+          <div class="selection"><button aria-label="调整起始日" data-ref="left"></button><button aria-label="调整结束日" data-ref="right"></button></div>
+        </div>
+        <div class="caption"><span data-ref="range"></span><span data-ref="count"></span></div>
+        <div data-ref="description"></div>
+      </div>
+    </section>
+    <div data-ref="extra"></div>
+    </template>
+    <footer>数据来源 <div id="sources" hidden><a href="https://www.csindex.com.cn/">中证指数</a> · <a href="https://www.baostock.com/">BaoStock</a> · <a href="https://data.eastmoney.com/zjlx/dpzjlx.html">东方财富</a></div><a id="source" target="_blank" rel="noopener"></a><span>日频统计，仅供研究参考</span></footer>
+  </main>
+  <dialog id="about">
+    <form method="dialog"><button aria-label="关闭">×</button></form>
+    <h2>指标说明</h2>
+    <p id="definition"></p>
+    <p><b>区间分位</b>为所选区间内不高于期末有效值的样本占比。中位数取排序后中间值。极值重复时标记最早出现的日期。</p>
+    <p>按交易日统计，休市日不补值。缺少历史窗口或分母为零的日期不计入统计。拖动缩略图两端调整区间，双击恢复全部可用日期（最长五年）。</p>
+  </dialog>
+</body>
+</html>
