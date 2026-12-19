@@ -84,11 +84,10 @@ footer span{margin-left:auto}
 a{color:var(--soft);text-decoration:none}a:hover{color:var(--blue)}
 dialog{max-width:min(500px,90vw);background:var(--paper);border:none;border-radius:18px;padding:27px;color:var(--ink)}
 dialog::backdrop{background:#07172965}dialog p{line-height:1.85;color:var(--soft);margin-bottom:0}
-dialog button{float:right;width:30px;font-size:22px}
 .section-title h2,.sectorPlot h2{display:flex;align-items:center}
 #about[open]{display:flex;flex-direction:column;width:640px;max-width:94vw;max-height:85vh;max-height:85dvh;padding:0;overflow:hidden}
 .guideHeading{padding:18px var(--edge) 14px;border-bottom:1px solid var(--line)}
-.guideHeading button{margin:-4px -6px 0 6px}
+.guideHeading button{float:right;width:30px;font-size:22px;margin:-4px -6px 0 6px}
 #guideSummary{margin:7px 0 0;line-height:1.65}
 #definitions{overflow:auto;overscroll-behavior:contain;padding:0 var(--edge) 8px;line-height:1.7;color:var(--soft)}
 #definitions details{padding:0}
@@ -262,7 +261,7 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
 #sectorPage .sectorPlot p{border-top:1px solid var(--line);font-size:13px;line-height:1.7;margin:0;padding:13px 0}
 #sectorPicker{width:min(720px,94vw);max-width:none;padding:18px 22px}
 #sectorPicker .toolbar{padding:5px 0 12px}
-#sectorPicker button{float:none;font-size:14px;padding:6px 10px}
+#sectorPicker button{white-space:nowrap;font-size:14px;padding:6px 10px}
 #sectorPicker #closePicker{font-size:24px;padding:0 10px}
 #sectorPicker #applySectors{padding:8px 22px}
 #searchSectors{width:100%;font:inherit;padding:10px 14px;color:var(--ink);background:var(--faint);border-radius:8px;border:1px solid var(--line)}
