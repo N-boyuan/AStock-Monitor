@@ -149,6 +149,56 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape")document.querySelector('.enlarged [data-ref="expandChart"]')?.click();
 });
 
+// 单条曲线和行业多曲线共用缩放、键盘和拖动行为。各图独立定义日期映射。
+function bindChartTools(root, refs, range, indexAt, update, reset){
+  const $=key=>refs[key];
+  const nav=$("navigator");
+  let drag;
+  function navIndex(e){
+    const rect=nav.getBoundingClientRect();
+    return indexAt(clamp((e.clientX-rect.left)/rect.width,0,1));
+  }
+  function resize(edge,i){
+    const {first,last,end}=range();
+    if(end<1)return;
+    const span=Math.min(last-first,5)||1;
+    if(edge==="left")update(clamp(i,0,Math.max(0,last-span)),last);
+    else update(first,clamp(i,Math.min(first+span,end),end));
+  }
+  nav.onpointerdown=e=>{
+    if(e.button!==0)return;
+    const {first,last}=range(),start=navIndex(e);
+    const edge=e.target.dataset.ref==="left"||e.target.dataset.ref==="right"?e.target.dataset.ref:
+      start<=first?"left":start>=last?"right":"move";
+    drag={edge,start,first,last};
+    nav.setPointerCapture(e.pointerId);
+    if(edge!=="move"&&e.target.tagName!=="BUTTON")resize(edge,start);
+  };
+  nav.onpointermove=e=>{
+    if(!drag)return;
+    const i=navIndex(e);
+    if(drag.edge!=="move")return resize(drag.edge,i);
+    const delta=clamp(i-drag.start,-drag.first,range().end-drag.last);
+    update(drag.first+delta,drag.last+delta);
+  };
+  nav.onlostpointercapture=()=>{drag=null};
+  nav.ondblclick=reset;
+  for(const edge of ["left","right"])$(edge).onkeydown=e=>{
+    if(["ArrowLeft","ArrowRight"].includes(e.key)){
+      e.preventDefault();
+      const {first,last}=range();
+      resize(edge,(edge==="left"?first:last)+(e.key==="ArrowLeft"?-1:1));
+    }
+  };
+  $("expandChart").onclick=()=>{
+    const big=root.classList.toggle("enlarged");
+    document.body.classList.toggle("zoom",big);
+    $("expandChart").querySelector("use").setAttribute("href",big?"#shrink":"#expand");
+    $("expandChart").title=big?"还原图表":"放大图表";
+    $("expandChart").setAttribute("aria-label",$("expandChart").title);
+  };
+}
+
 // 每个图表独立维护指标、日期范围和悬浮状态。模板内的引用只在本图中查询。
 function mountChart(tab){
   const root=document.createElement("section");
@@ -437,59 +487,15 @@ function mountChart(tab){
     text("closeLine",showClose()?"指数收盘（右轴，点）":"＋ 叠加收盘线");
     draw();
   };
-  const nav=$("navigator");
-  let drag;
-  function navIndex(e) {
-    const rect=nav.getBoundingClientRect();
-    return nearest(days[0]+(e.clientX-rect.left)/rect.width*(days[end]-days[0]),0,end);
-  }
-  function resize(edge,i){
-    const span=end<6?1:5;
-    if(end<1)return;
-    if(edge==="left")first=clamp(i,0,last-span);
-    else last=clamp(i,first+span,end);
-    rememberRange();
-  }
-  function rememberRange(){
-    period=first===0&&last===end?0:-1;
-    requested={months:period,start:days[first],stop:days[last]};
-    text("rangeNote","");
-    render();
-  }
-  nav.onpointerdown=e=>{
-    if(e.button!==0)return;
-    const start=navIndex(e);
-    const edge=e.target.dataset.ref==="left"||e.target.dataset.ref==="right"?e.target.dataset.ref:
-      start<=first?"left":start>=last?"right":"move";
-    drag={edge,start,first,last};
-    nav.setPointerCapture(e.pointerId);
-    if(edge!=="move"&&e.target.tagName!=="BUTTON")resize(edge,start);
-  };
-  nav.onpointermove=e=>{
-    if(!drag)return;
-    const i=navIndex(e);
-    if(drag.edge!=="move")return resize(drag.edge,i);
-    const delta=clamp(i-drag.start,-drag.first,end-drag.last);
-    first=drag.first+delta; last=drag.last+delta;
-    rememberRange();
-  };
-  nav.onlostpointercapture=()=>{drag=null};
-  nav.ondblclick=()=>setPeriod(0);
-  for(const edge of ["left","right"])$(edge).onkeydown=e=>{
-    if(["ArrowLeft","ArrowRight"].includes(e.key)) {
-      e.preventDefault();
-      resize(edge,(edge==="left"?first:last)+(e.key==="ArrowLeft"?-1:1));
-    }
-  };
-
-
-  $("expandChart").onclick=()=>{
-    const big=root.classList.toggle("enlarged");
-    document.body.classList.toggle("zoom",big);
-    $("expandChart").querySelector("use").setAttribute("href",big?"#shrink":"#expand");
-    $("expandChart").title=big?"还原图表":"放大图表";
-    $("expandChart").setAttribute("aria-label",$("expandChart").title);
-  };
+  bindChartTools(root,refs,()=>({first,last,end}),
+    ratio=>nearest(days[0]+ratio*(days[end]-days[0]),0,end),
+    (a,b)=>{
+      first=a; last=b;
+      period=first===0&&last===end?0:-1;
+      requested={months:period,start:days[first],stop:days[last]};
+      text("rangeNote","");
+      render();
+    },()=>setPeriod(0));
   // 成分和日期都由原快照提供。多指数图取交集，收益比较从同一天的 100 点开始。
   const compareKeys=["000985","000300","000905","000852"];
   const compareColors=["var(--blue)","#e19a2e","#18ab8b","#9466e4"];

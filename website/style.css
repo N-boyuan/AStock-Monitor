@@ -84,7 +84,7 @@ footer span{margin-left:auto}
 a{color:var(--soft);text-decoration:none}a:hover{color:var(--blue)}
 dialog{max-width:min(500px,90vw);background:var(--paper);border:none;border-radius:18px;padding:27px;color:var(--ink)}
 dialog::backdrop{background:#07172965}dialog p{line-height:1.85;color:var(--soft);margin-bottom:0}
-.section-title h2,.sectorPlot h2{display:flex;align-items:center}
+.section-title h2{display:flex;align-items:center}
 #about[open]{display:flex;flex-direction:column;width:640px;max-width:94vw;max-height:85vh;max-height:85dvh;padding:0;overflow:hidden}
 .guideHeading{padding:18px var(--edge) 14px;border-bottom:1px solid var(--line)}
 .guideHeading button{float:right;width:30px;font-size:22px;margin:-4px -6px 0 6px}
@@ -257,25 +257,22 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
 }
 
 /* 行业图与多选面板 */
-.industry-actions,.pickerFoot,#sectorPeriods,#sectorLegend,#sectorLegend span{display:flex;align-items:center;gap:10px}
+.industry-actions,.pickerFoot,#sectorLegend,#sectorLegend span{display:flex;align-items:center;gap:10px}
 #selectSectors,#applySectors{background:var(--blue);color:white;padding:9px 15px;border-radius:9px}
 #selectSectors:hover,#applySectors:hover{filter:brightness(1.08)}
-.sectorPlot{padding:0 var(--edge)}
-.sectorPlot .toolbar{flex-wrap:wrap;gap:10px}
-.sectorPlot h2{font-size:14px;font-weight:400;max-width:100%}
 #sectorMetric{min-width:0}
-.sectorPlot h2 small{color:var(--muted);font-size:13px;font-weight:400;white-space:nowrap}
-#sectorPeriods{flex-wrap:wrap;gap:2px}
-#sectorPeriods button{padding:6px 11px;color:var(--soft);font-size:13px}
-#sectorPeriods button[aria-pressed=true]{color:var(--blue);background:var(--tint);font-weight:600}
+#sectorChart .stats>div{min-width:0}
+#sectorChart .stats>div:first-child strong{color:var(--blue)}
+.sectorDetail{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sectorChart .toolbar{flex-wrap:wrap}
+#sectorPeriods{flex-wrap:wrap}
 #sectorLegend{flex-wrap:wrap;gap:7px 20px;font-size:13px;color:var(--soft);margin:5px 0 12px}
 #sectorLegend span{gap:6px}
 #sectorLegend i{height:3px;width:14px;border-radius:3px}
-#sectorSurface{height:clamp(310px,43vh,480px)}
-#sectorTip{position:absolute;pointer-events:none;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 5px 24px #10264a1c;padding:12px;max-width:95%;line-height:1.8}
+#sectorTip{max-width:95%;line-height:1.8}
+#sectorTip div{display:block}
 #sectorPage .section-title{color:var(--muted);font-size:12px;padding:20px 0 12px}
 #sectorPage .section-title h2{color:var(--ink)}
-#sectorPage .sectorPlot p{border-top:1px solid var(--line);font-size:13px;line-height:1.7;margin:0;padding:13px 0}
 #sectorPicker{width:min(720px,94vw);max-width:none;padding:18px 22px}
 #sectorPicker .toolbar{padding:5px 0 12px}
 #sectorPicker button{white-space:nowrap;font-size:14px;padding:6px 10px}
@@ -294,8 +291,8 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
  #sectorOptions{grid-template-columns:repeat(2,1fr)}
  #selectSectors,#sectorExport{font-size:12px;padding:6px 9px;min-height:34px}
  #sectorLegend{font-size:11px;gap:6px 12px}
- #sectorPeriods button{font-size:12px;padding:6px}
- #sectorPage .sectorPlot p{font-size:12px}
+ #sectorPeriods button{font-size:12px;padding:6px 3px}
+ .sectorDetail{font-size:11px}
 }
 @media(max-width:520px){
  #sectorPage .heading{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 8px}
