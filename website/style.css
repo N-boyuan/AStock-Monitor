@@ -85,6 +85,22 @@ a{color:var(--soft);text-decoration:none}a:hover{color:var(--blue)}
 dialog{max-width:min(500px,90vw);background:var(--paper);border:none;border-radius:18px;padding:27px;color:var(--ink)}
 dialog::backdrop{background:#07172965}dialog p{line-height:1.85;color:var(--soft);margin-bottom:0}
 dialog button{float:right;width:30px;font-size:22px}
+.section-title h2,.sectorPlot h2{display:flex;align-items:center}
+#about[open]{display:flex;flex-direction:column;width:640px;max-width:94vw;max-height:85vh;max-height:85dvh;padding:0;overflow:hidden}
+.guideHeading{padding:18px var(--edge) 14px;border-bottom:1px solid var(--line)}
+.guideHeading button{margin:-4px -6px 0 6px}
+#guideSummary{margin:7px 0 0;line-height:1.65}
+#definitions{overflow:auto;overscroll-behavior:contain;padding:0 var(--edge) 8px;line-height:1.7;color:var(--soft)}
+#definitions details{padding:0}
+#definitions details:first-child{border:0}
+#definitions summary{color:var(--ink);padding:11px 0}
+#definitions details[open] summary{color:var(--blue);padding-bottom:0}
+#definitions ul{margin:7px 0;padding:0;list-style:none}
+#definitions li{padding:6px 8px 6px 22px;position:relative;border-radius:7px}
+#definitions li::before{content:"-";position:absolute;left:7px;color:var(--muted)}
+#definitions strong{color:var(--ink)}
+#definitions li[aria-current]{background:var(--tint)}
+#definitions li[aria-current] strong{color:var(--blue)}
 body.zoom{overflow:hidden}
 .enlarged [data-ref="chart"]{position:fixed;inset:0;z-index:4;overflow:auto;border:none;border-radius:0}
 .enlarged .surface{height:calc(100dvh - 310px);min-height:260px}

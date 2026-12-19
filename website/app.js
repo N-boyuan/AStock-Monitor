@@ -47,8 +47,39 @@ function tableOf(headers,body){
   return '<div class="scroll"><table><thead><tr>'+headers.map(v=>"<th>"+v+"</th>").join("")+
     "</tr></thead><tbody>"+body.map(cells=>"<tr>"+cells.map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>";
 }
+function helpButton(name){
+  return '<button class="icon" data-guide="'+escapeText(name)+'" title="指标说明" aria-label="'+escapeText(name)+'指标说明" aria-haspopup="dialog"><svg><use href="#info"/></svg></button>';
+}
+function showGuide(name,summary,groups,current){
+  const dialog=$("about"),body=$("definitions");
+  text("guideTitle",name+" · 指标说明");
+  text("guideSummary",summary);
+  const entries=Object.entries(groups);
+  body.innerHTML=entries.map(([group,items])=>{
+    const list="<ul>"+items.map(({label,desc,key})=>
+      '<li'+(current && key===current.key?' aria-current="true"':'')+'><strong>'+escapeText(label)+'</strong>：'+escapeText(desc)+'</li>'
+    ).join("")+"</ul>";
+    if(entries.length===1)return list;
+    // 短线情绪分组较多，默认只展开当前组。其他面板直接展示全部指标。
+    const open=entries.length<=3 || group===current?.group;
+    return '<details'+(open?' open':'')+'><summary>'+escapeText(group)+'</summary>'+list+'</details>';
+  }).join("");
+  dialog.showModal();
+  body.scrollTop=0;
+  const active=body.querySelector('[aria-current="true"]');
+  if(active && active.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom){
+    active.scrollIntoView({block:"center"});
+  }
+}
+// 附表在日期切换和窗口缩放时会重新生成。
+document.addEventListener("click",event=>{
+  const button=event.target.closest("[data-guide]");
+  if(!button)return;
+  const name=button.dataset.guide,{summary,fields}=supplementGuides[name];
+  showGuide(name,summary,{fields:fields.map(([label,desc])=>({label,desc}))});
+});
 function panel(name,content,aside=""){
-  return '<section class="panel supplement"><div class="section-title"><h2>'+name+'</h2>'+aside+'</div>'+content+'</section>';
+  return '<section class="panel supplement"><div class="section-title"><h2>'+name+helpButton(name)+'</h2>'+aside+'</div>'+content+'</section>';
 }
 function pct(v){
   return v==null?"—":'<span class="'+color(v)+'">'+signed(v)+'%</span>';
@@ -151,7 +182,7 @@ function mountChart(tab){
       document.getElementById("asOf").textContent="数据截至 "+to;
       setSource(metric.source,metric.info);
     }
-    const note=(groupTitle?metric.source+" · ":"")+metric.desc+" 数据覆盖 "+points[0][0]+" 至 "+to+"。"+
+    const note=(groupTitle?metric.source+" · ":"")+metric.desc+(metric.note||"")+" 数据覆盖 "+points[0][0]+" 至 "+to+"。"+
       (sampled()&&to<PE_DATA.asOf?" 本指标尚未更新至最新指数交易日。":"");
     text("description",note);
     $("surface").setAttribute("aria-label",title()+"，按左右键查看相邻观测值");
@@ -172,6 +203,7 @@ function mountChart(tab){
     }
     $("metric").innerHTML=Object.entries(groups).map(([g,ms])=>'<optgroup label="'+g+'">'+ms.map(m=>
       '<option value="'+m.key+'">'+m.label+'</option>').join("")+'</optgroup>').join("");
+    $("help").onclick=()=>showGuide(groupTitle||tabs[tab],guideSummary[tab],groups,metric);
     $("highlights").innerHTML=(quick[tab]||[]).filter(k=>items[k]).map(k=>card(items[k])).join("");
     $("highlights").hidden=!quick[tab];
     all("[data-key]").forEach(b=>b.onclick=()=>choose(b.dataset.key));
@@ -375,10 +407,6 @@ function mountChart(tab){
   };
 
 
-  $("help").onclick=()=>{
-    document.getElementById("definition").textContent=title()+"（"+metric.unit+"） · "+$("description").textContent;
-    document.getElementById("about").showModal();
-  };
   $("expandChart").onclick=()=>{
     const big=root.classList.toggle("enlarged");
     document.body.classList.toggle("zoom",big);
@@ -428,7 +456,7 @@ function mountChart(tab){
         return '<details class="board" '+(n>=3?"open":"")+'><summary>'+n+' 板 · '+names.length+' 家</summary><div>'+
          names.map(c=>'<span>'+escapeText(market.names[c]||"")+" "+c.slice(3)+'</span>').join("")+'</div></details>';
       }).join("");
-      html=panel("昨日强势股今日表现",tableOf(["昨日分组","样本数","开盘溢价","日内收益","收盘涨幅","上涨占比","跌幅 ≥ 7%"],groups),day)
+      html=panel("昨日强势股今日表现",tableOf(supplementGuides["昨日强势股今日表现"].fields.map(f=>f[0]),groups),day)
         +panel("连板梯队",ladder||'<p>该日期无可用涨停记录</p>',day+" · 简称按最新名单");
     }else if(tab==="style"){
       const rows=[];
@@ -438,7 +466,7 @@ function mountChart(tab){
         rows.push([label,fixed(p[i][2]),p[i][1]?fixed(p[i][1]):"—",...[1,5,20,60,250].map(n=>
           i<n?"—":pct((p[i][2]/p[i-n][2]-1)*100))]);
       }
-      html=comparison()+panel("宽基与风格对比",tableOf(["指数","收盘点位","PE（倍）","当日","5 日","20 日","60 日","250 日"],rows),day);
+      html=comparison()+panel("宽基与风格对比",tableOf(supplementGuides["宽基与风格对比"].fields.map(f=>f[0]),rows),day);
     }
     $("extra").innerHTML=html;
   }

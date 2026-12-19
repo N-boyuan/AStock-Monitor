@@ -22,7 +22,7 @@ function showSectors(){
     </div>
     <section class="panel sectorPlot">
       <div class="toolbar">
-        <h2>累计涨跌幅 <small>（%）</small></h2>
+        <h2>累计涨跌幅 <small>（%）</small>${helpButton("累计涨跌幅")}</h2>
         <div id="sectorPeriods">${[...periods,days.length].map(n=>
           '<button data-days="'+n+'">'+(n===days.length?'全部':n+' 日')+'</button>').join('')}</div>
       </div>
@@ -31,9 +31,9 @@ function showSectors(){
         <svg id="sectorGraph"></svg><div id="sectorTip" hidden></div>
       </div>
       <div class="caption"><span id="sectorDates"></span><span id="sectorCount"></span></div>
-      <p>按各交易日生效的证监会行业分类，取行业内有效交易股票的平均涨跌幅，再逐日复利计算。区间首日涨跌幅计入累计值。缺少任一日数据的行业不参与该区间对比。</p>
+      <p>行业内个股等权计算，累计涨跌幅含区间首日。仅展示区间内数据完整的行业。</p>
     </section>
-    <div class="section-title"><h2>行业排名</h2><span>点击列名排序 · 估值中位数仅计正值</span></div>
+    <div class="section-title"><h2>行业排名${helpButton("行业排名")}</h2><span>点击列名排序 · 估值中位数仅计正值</span></div>
     <section class="panel sectorTable"><div class="scroll"><table><thead><tr id="sort"></tr></thead>
       <tbody id="sectorRows"></tbody></table></div></section>
     <dialog id="sectorPicker">
@@ -74,8 +74,8 @@ function showSectors(){
     picker.close();
     refresh();
   };
-  const headers={name:"证监会行业",1:"当日",5:"5 日",10:"10 日",20:"20 日",60:"60 日",n:"样本数",amount:"成交额（亿元）",turn:"换手率",up:"上涨占比",boards:"涨停（家）",pe:"PE（倍）",pb:"PB（倍）"};
   const cols=["name","1","5","10","20","60","n","amount","turn","up","boards","pe","pb"];
+  const headers=Object.fromEntries(cols.map((key,i)=>[key,supplementGuides["行业排名"].fields[i][0]]));
   const rates=["1","5","10","20","60","turn","up"];
   const formatted=(v,k)=>v==null?"":(["name","n","boards"].includes(k)?v:fixed(v)+(rates.includes(k)?"%":""));
   let rows;
