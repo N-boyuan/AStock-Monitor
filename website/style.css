@@ -138,6 +138,19 @@ body.zoom{overflow:hidden}
 #tabs a{display:grid;align-items:center;position:relative;font-size:15px;white-space:nowrap}
 #tabs a[aria-current=page]{color:var(--blue);font-weight:650}
 #tabs a[aria-current=page]::after{content:"";height:3px;position:absolute;inset:auto 1px 0;background:currentColor;border-radius:4px}
+#marketNav{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+#marketNav a{display:block;text-align:center;padding:8px 16px;border-radius:8px;font-weight:500}
+#marketNav a:hover{color:var(--blue);background:var(--paper)}
+#marketNav a[aria-current=location]{background:var(--tint);color:var(--blue);font-weight:650}
+#index{--close:#147e80}
+.dark #index{--close:#63d4ce}
+#index .toolbar{flex-wrap:wrap}
+#index .legend{flex-wrap:wrap;row-gap:0}
+[data-ref="closeLine"]{line-height:30px;color:var(--close)}
+[data-ref="closeLine"]:before{content:"";width:20px;border-top:2px solid currentColor}
+[data-ref="closeLine"][aria-pressed=false]{opacity:.55;text-decoration:line-through}
+.surface .closeTick{fill:var(--close)}
+[data-ref="rangeNote"]:not(:empty){font-size:12px;color:var(--soft);padding-bottom:8px}
 .pickers{display:flex;gap:10px;min-width:0}
 select,#sectorExport{border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;cursor:pointer;min-height:39px;padding:0 14px;max-width:100%;text-overflow:ellipsis}
 select:hover,#sectorExport:hover{border-color:var(--blue)}
@@ -218,14 +231,14 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
 .compare i{height:3px;width:16px;border-radius:2px}
 .compare svg{display:block;width:100%;fill:var(--muted);font:12px Arial,sans-serif}
 @media(max-width:720px){
-  #tabs{display:grid;grid-template-columns:repeat(4,1fr);height:auto;gap:0 5px;margin-top:6px}
+  #tabs{display:grid;grid-template-columns:repeat(3,1fr);height:auto;gap:0 5px;margin-top:6px}
   #tabs a{height:34px;text-align:center;font-size:13px}
   .compare span{font-size:11px}
   .compare div{gap:8px 15px}
 }
 
 .heading h2{display:flex;align-items:center;font-size:23px}
-.widget{min-width:0;scroll-margin-top:12px}
+.widget{min-width:0;scroll-margin-top:68px}
 .overview{display:block}
 .overview .heading{margin:22px 0 14px}
 .overview .heading h2{font-size:20px}
@@ -235,6 +248,8 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
 @media(max-width:720px){
  .heading h2,.overview .heading h2{font-size:19px}
  .overview .heading{margin:15px 0 10px}
+ #marketNav{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:6px 0}
+ #marketNav a{font-size:13px;padding:9px 0}
  .overview :is(#money,#breadth){--edge:13px}
  .overview :is(#money,#breadth) .heading{display:flex;gap:10px;flex-wrap:wrap}
  .overview :is(#money,#breadth) .pickers{margin:0;flex:1;max-width:55%}

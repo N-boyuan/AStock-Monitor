@@ -6,12 +6,12 @@
   <meta name="color-scheme" content="light dark">
   <title>A股市场观察</title>
   <link rel="icon" href="logo.svg">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script defer src="data.js?v=2"></script>
   <script defer src="market.js"></script>
-  <script defer src="indicators.js?v=3"></script>
+  <script defer src="indicators.js?v=5"></script>
   <script defer src="sectors.js?v=3"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -31,6 +31,7 @@
   <main class="wrap">
     <div id="warning" hidden></div>
     <div id="sectorPage" hidden></div>
+    <nav id="marketNav" aria-label="大盘分析章节" hidden></nav>
     <noscript>请启用 JavaScript 查看市场图表。</noscript>
     <div id="analytics"></div>
     <template id="chartTemplate">
@@ -42,9 +43,9 @@
       </div>
     </div>
     <div data-ref="highlights"></div>
-    <section class="panel" data-ref="chart" aria-label="指数滚动市盈率">
+    <section class="panel" data-ref="chart" aria-label="指标曲线">
       <div class="stats">
-        <div><div class="label" data-ref="lastLabel">最新市盈率 <span>PE-TTM</span></div>
+        <div><div class="label" data-ref="lastLabel">最新值</div>
           <div class="value"><strong data-ref="last">—</strong><span class="unit"></span><small data-ref="delta"></small></div></div>
         <div><div class="label" data-ref="rankLabel">五年分位</div>
           <div class="value"><strong data-ref="rank">—</strong> % <div class="meter"><i></i></div></div></div>
@@ -55,13 +56,17 @@
       </div>
       <div class="plot">
         <div class="toolbar">
-          <div class="legend"><span class="solid">市盈率</span><button data-ref="median" aria-pressed="true" title="显示或隐藏区间中位数">中位数 <b></b></button></div>
+          <div class="legend">
+            <span class="solid"></span>
+            <button data-ref="median" aria-pressed="true" title="显示或隐藏区间中位数">中位数 <b></b></button>
+            <button data-ref="closeLine" aria-pressed="true" title="显示或隐藏同一指数的每日收盘点位" hidden>指数收盘（右轴，点）</button>
+          </div>
           <div class="controls">
             <div data-ref="periods" role="group" aria-label="时间范围"></div>
             <button class="icon" data-ref="expandChart" aria-label="放大图表" title="放大图表"><svg><use href="#expand"/></svg></button>
           </div>
         </div>
-        <div class="surface" data-ref="surface" tabindex="0" role="group" aria-label="每日市盈率曲线，可按左右方向键查看相邻交易日">
+        <div class="surface" data-ref="surface" tabindex="0" role="group" aria-label="指标曲线，可按左右方向键查看相邻观测值">
           <svg data-ref="graph" aria-hidden="true"></svg>
           <div data-ref="cursor" hidden><i></i></div><div data-ref="tip" hidden></div>
         </div>
@@ -70,6 +75,7 @@
           <div class="selection"><button aria-label="调整起始日" data-ref="left"></button><button aria-label="调整结束日" data-ref="right"></button></div>
         </div>
         <div class="caption"><span data-ref="range"></span><span data-ref="count"></span></div>
+        <div data-ref="rangeNote" role="status"></div>
         <div data-ref="description"></div>
       </div>
     </section>

@@ -4,7 +4,7 @@ const market = window.MARKET_DATA;
 const benchmarks = {...window.PE_DATA.series, ...market.sz};
 const benchmarkNames = {"000001":"上证指数","000300":"沪深300","000985":"中证全指","000016":"上证50",
   "000905":"中证500","000852":"中证1000","932000":"中证2000","000688":"科创50","000922":"中证红利","399001":"深证成指","399006":"创业板指"};
-const tabs = {market:"市场概览", mood:"短线情绪", style:"指数风格", sector:"行业表现"};
+const tabs = {market:"大盘分析", mood:"短线情绪", sector:"行业表现"};
 const meanOf = arr => arr.reduce((a,b)=>a+b,0)/arr.length;
 function moving(data,n,fn=meanOf){
   return data.map((v,i)=>i<n-1?null:fn(data.slice(i-n+1,i+1)));
@@ -34,11 +34,11 @@ function indexFeatures(points){
   return indicators;
 }
 const guideSummary={
-  basic:"基础估值用来比较指数的价格与成分公司的盈利、净资产，了解估值水平和盈利能力。",
+  index:"指数分析从价格走势、波动和估值三个角度，观察同一指数的市场表现和成分公司盈利能力。",
   breadth:"市场广度反映有多少股票参与行情，帮助判断涨跌是普遍现象，还是集中在少数股票。",
   money:"资金活跃展示市场成交规模、交易集中度和各类订单的资金流向。",
   mood:"短线情绪用涨跌停、连板和昨日各组股票今天的表现，观察短线热度能否延续。",
-  style:"指数风格用来观察指数趋势和波动，比较不同规模、不同风格的指数谁更强。"
+  style:"市场风格用两个指数的点位比值，比较大盘与小盘、成长与价值等不同风格的相对强弱。"
 };
 const marketNote="统计沪深 A 股，剔除停牌、无成交或前收无效的股票。";
 const boardNote="沪深非 ST 股按主板 10%、创业板及科创板 20% 估算涨跌停，剔除首次出现的前五日。";
@@ -55,26 +55,8 @@ function daily(tab, group, specs, note=marketNote){
 function addBenchmark(code){
   const p=benchmarks[code], src=code.startsWith("39")?"BaoStock":"中证指数";
   const cols=indexFeatures(p);
-  for(const key of ["pe","pb","roe","price","ret","vol","macd","rsi","peak","bias","slope",...[5,10,20,60,120,250].map(n=>"avg"+n)]){
-    delete catalogData.basic?.[key];
-    delete catalogData.style?.[key];
-  }
-  if(p.some(row=>row[1]!=null)){
-    collect("basic","指数估值","pe","滚动市盈率","倍","衡量指数价格相当于成分公司过去十二个月盈利的多少倍。",p,src,code);
-    const data=window.PE_DATA.fundamentals?.[code];
-    if(data?.rows.length){
-      const direct=data.provider==="danjuan";
-      const provider=direct?"雪球基金":"海龟投资";
-      const dates=data.rows;
-      const sample=direct?"历史以周度采样为主。":"按交易日更新。";
-      const roeNote="衡量成分公司每单位净资产能赚取多少利润。"+
-        (direct?"采用数据源公布的指数值。":"用同一来源的市净率除以滚动市盈率估算。");
-      collect("basic","指数估值","pb","市净率","倍","衡量成分股市值相当于账面净资产的多少倍。",
-        dates.map(([d,pb])=>[d,pb]),provider,code,sample);
-      collect("basic","指数估值","roe","净资产收益率","%",roeNote,
-        dates.map(([d,pb,roe,pe])=>[d,roe,pb,pe]),provider,code,sample+(direct?"":"估算所用市盈率与页面展示值的来源不同。"));
-    }
-  }
+  // 每次换指数都从该指数的实际数据生成菜单，避免沿用上一只指数的估值。
+  catalogData.index={};
   const specs=[
     ["price","指数收盘","点","每日收盘点位。"],["ret","指数涨跌幅","%","相对前一交易日收盘点位的变化。"],
     ["bias","20 日乖离率","%","收盘价相对 20 日均线的偏离。"],["slope","MA20 五日变化率","%","20 日均线相对五个交易日前的变化。"],
@@ -84,9 +66,36 @@ function addBenchmark(code){
     ["rsi","14 日相对强弱","%","近 14 日上涨幅度之和占全部涨跌幅绝对值之和的比例。越接近 100%，上涨越占优势。"],
     ...[5,10,20,60,120,250].map(n=>["avg"+n,"MA"+n,"点","最近 "+n+" 个交易日收盘点位均值。"])
   ];
-  for(const [k,l,u,d] of specs)collect("style","指数趋势",k,l,u,d,p.map(([day,pe,c],i)=>[day,cols[k][i],c]),src,code);
+  const byKey=new Map(specs.map(spec=>[spec[0],spec]));
+  const categories={
+    "行情走势":["price","ret"],
+    "趋势判断":["avg5","avg10","avg20","avg60","avg120","avg250","slope"],
+    "技术指标":["bias","macd","rsi"],
+    "波动风险":["vol","peak"]
+  };
+  for(const [category,keys] of Object.entries(categories)){
+    for(const key of keys){
+      const [k,l,u,d]=byKey.get(key);
+      collect("index",category,k,l,u,d,p.map(([day,pe,c],i)=>[day,cols[k][i],c]),src,code);
+    }
+  }
+  if(p.some(row=>row[1]!=null)){
+    collect("index","估值与盈利","pe","滚动市盈率","倍","衡量指数价格相当于成分公司过去十二个月盈利的多少倍。",p,src,code);
+  }
+  const data=window.PE_DATA.fundamentals?.[code];
+  if(data?.rows.length){
+    const direct=data.provider==="danjuan";
+    const provider=direct?"雪球基金":"海龟投资";
+    const dates=data.rows;
+    const sample=direct?"历史以周度采样为主。":"按交易日更新。";
+    const roeNote="衡量成分公司每单位净资产能赚取多少利润。"+
+      (direct?"采用数据源公布的指数值。":"用同一来源的市净率除以滚动市盈率估算。");
+    collect("index","估值与盈利","pb","市净率","倍","衡量成分股市值相当于账面净资产的多少倍。",
+      dates.map(([d,pb])=>[d,pb]),provider,code,sample);
+    collect("index","估值与盈利","roe","净资产收益率","%",roeNote,
+      dates.map(([d,pb,roe,pe])=>[d,roe,pb,pe]),provider,code,sample+(direct?"":"估算所用市盈率与页面展示值的来源不同。"));
+  }
 }
-addBenchmark("000001");
 daily("breadth","涨跌分布",[
  ["up_pct","上涨比例","%","上涨家数除以全部有效交易家数，分母含平盘。"],["median_pct","涨跌幅中位数","%","把股票按涨跌幅排序，取中间水平，比平均值更少受极端涨跌影响。"],
  ["up","上涨家数","家","收盘价高于前收盘价的股票数量。"],["down","下跌家数","家","收盘价低于前收盘价的股票数量。"],["flat","平盘家数","家","收盘价与前收盘价相同的股票数量。"],
