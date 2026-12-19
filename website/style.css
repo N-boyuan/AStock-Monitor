@@ -147,8 +147,8 @@ body.zoom{overflow:hidden}
 #index .toolbar{flex-wrap:wrap}
 #index .legend{flex-wrap:wrap;row-gap:0}
 [data-ref="closeLine"]{line-height:30px;color:var(--close)}
-[data-ref="closeLine"]:before{content:"";width:20px;border-top:2px solid currentColor}
-[data-ref="closeLine"][aria-pressed=false]{opacity:.55;text-decoration:line-through}
+[data-ref="closeLine"][aria-pressed=true]:before{content:"";width:20px;border-top:2px solid currentColor}
+[data-ref="closeLine"][aria-pressed=false]{color:var(--soft)}
 .surface .closeTick{fill:var(--close)}
 [data-ref="rangeNote"]:not(:empty){font-size:12px;color:var(--soft);padding-bottom:8px}
 .pickers{display:flex;gap:10px;min-width:0}

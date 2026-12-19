@@ -6,12 +6,12 @@
   <meta name="color-scheme" content="light dark">
   <title>A股市场观察</title>
   <link rel="icon" href="logo.svg">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script defer src="data.js?v=2"></script>
   <script defer src="market.js"></script>
   <script defer src="indicators.js?v=5"></script>
   <script defer src="sectors.js?v=3"></script>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -59,7 +59,7 @@
           <div class="legend">
             <span class="solid"></span>
             <button data-ref="median" aria-pressed="true" title="显示或隐藏区间中位数">中位数 <b></b></button>
-            <button data-ref="closeLine" aria-pressed="true" title="显示或隐藏同一指数的每日收盘点位" hidden>指数收盘（右轴，点）</button>
+            <button data-ref="closeLine" aria-pressed="false" title="显示或隐藏同一指数的每日收盘点位" hidden>＋ 叠加收盘线</button>
           </div>
           <div class="controls">
             <div data-ref="periods" role="group" aria-label="时间范围"></div>

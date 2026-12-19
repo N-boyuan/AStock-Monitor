@@ -85,7 +85,7 @@ function pct(v){
   return v==null?"—":'<span class="'+color(v)+'">'+signed(v)+'%</span>';
 }
 
-const quick={mood:["limit_up","limit_down","broken_rate","height"],index:["price","ret","bias","vol"]};
+const quick={mood:["limit_up","limit_down","broken_rate","height"]};
 const groups={index:"指数分析",breadth:"市场广度",money:"资金活跃",style:"市场风格"};
 const defaults={index:"price",breadth:"up_pct",money:"amount",mood:"limit_up",style:"000300000852"};
 let cleanups=[],currentPage;
@@ -173,6 +173,7 @@ function mountChart(tab){
   const fmt=(v,m=metric)=>v==null?"—":["笔","家","板"].includes(m.unit)?String(v):
     v.toFixed(m.key==="pb"||(m.key==="roe"&&m.source==="海龟投资")||(m.unit==="倍"&&Math.abs(v)<1)?4:2);
   const sampled=()=>metric.key==="pb"||metric.key==="roe";
+  const showClose=()=>!$("closeLine").hidden&&$("closeLine").getAttribute("aria-pressed")==="true";
   const prefix=()=>benchmarkNames[metric.info]&&metric.group!=="相对强度"?benchmarkNames[metric.info]:"";
   const title=()=>[prefix(),metric.label].filter(Boolean).join(" · ");
   const formatDiff=i=>diff(i)==null?"—":(diff(i)>0?"+":"")+fmt(diff(i));
@@ -302,7 +303,7 @@ function mountChart(tab){
     if(!metric||!root.isConnected)return;
     hideTip();
     const w=$("surface").clientWidth,h=$("surface").clientHeight, narrow=w<570;
-    const overlay=!$("closeLine").hidden&&$("closeLine").getAttribute("aria-pressed")==="true";
+    const overlay=showClose();
     const badgeWidth=overlay?52:Math.max(narrow?46:62,fmt(value(last)).length*7+12);
     const x0=narrow?49:65,x1=w-badgeWidth-7,y0=20,y1=h-36;
     const min=median==null?0:value(lo),max=median==null?1:value(hi);
@@ -401,7 +402,7 @@ function mountChart(tab){
     cursor.firstChild.style.top=(y-20)+"px";
     cursor.firstChild.hidden=value(i)==null;
     tip.innerHTML="<b>"+get(i)[0]+"</b><div>"+metric.label+"<b>"+fmt(value(i))+" "+metric.unit+"</b></div><div>"+(sampled()?"较上次观测":"日变化")+"<b class='"+color(diff(i))+"'>"+dayChange(i)+"</b></div>"+
-      (!$("closeLine").hidden&&closeByDay.has(get(i)[0])?"<div>收盘点位<b>"+fixed(closeByDay.get(get(i)[0]))+"</b></div>":"")+
+      (showClose()&&closeByDay.has(get(i)[0])?"<div>收盘点位<b>"+fixed(closeByDay.get(get(i)[0]))+"</b></div>":"")+
       (metric.key==="roe"&&get(i)[3]!=null?"<div>市净率<b>"+get(i)[2].toFixed(4)+" 倍</b></div><div>估算用滚动市盈率<b>"+get(i)[3].toFixed(4)+" 倍</b></div>":"");
     const w=tip.offsetWidth;
     tip.style.left=clamp(x+w+16<$("surface").clientWidth?x+16:x-w-16,0,$("surface").clientWidth-w)+"px";
@@ -432,7 +433,8 @@ function mountChart(tab){
     draw();
   };
   $("closeLine").onclick=()=>{
-    $("closeLine").setAttribute("aria-pressed",$("closeLine").getAttribute("aria-pressed")!=="true");
+    $("closeLine").setAttribute("aria-pressed",!showClose());
+    text("closeLine",showClose()?"指数收盘（右轴，点）":"＋ 叠加收盘线");
     draw();
   };
   const nav=$("navigator");
@@ -534,7 +536,6 @@ function mountChart(tab){
         +panel("连板梯队",ladder||'<p>该日期无可用涨停记录</p>',day+" · 简称按最新名单");
     }else if(tab==="style"){
       html=comparison();
-    }else if(tab==="index"){
       const rows=[];
       for(const [key,label] of Object.entries(benchmarkNames)){
         const p=benchmarks[key],i=p?.findIndex(t=>t[0]===day);
@@ -542,7 +543,7 @@ function mountChart(tab){
         rows.push([label,fixed(p[i][2]),p[i][1]?fixed(p[i][1]):"—",...[1,5,20,60,250].map(n=>
           i<n?"—":pct((p[i][2]/p[i-n][2]-1)*100))]);
       }
-      html=panel("宽基与风格对比",tableOf(supplementGuides["宽基与风格对比"].fields.map(f=>f[0]),rows),day);
+      html+=panel("宽基与风格对比",tableOf(supplementGuides["宽基与风格对比"].fields.map(f=>f[0]),rows),day);
     }
     $("extra").innerHTML=html;
   }
