@@ -297,3 +297,9 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
  #sectorPeriods button{font-size:12px;padding:6px}
  #sectorPage .sectorPlot p{font-size:12px}
 }
+@media(max-width:520px){
+ #sectorPage .heading{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 8px}
+ .industry-actions{display:contents}
+ #sectorExport{grid-area:1/2;justify-self:end}
+ #sectorMetric{width:100%}
+}

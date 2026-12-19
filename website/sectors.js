@@ -17,14 +17,14 @@ function showSectors(){
     <div class="heading"><h1>行业表现</h1>
       <div class="industry-actions">
         <button id="selectSectors" aria-haspopup="dialog"></button>
+        <select id="sectorMetric" aria-label="切换行业指标">${Object.entries(sectorMetrics).map(([key,m])=>
+          '<option value="'+key+'">'+m.label+'</option>').join("")}</select>
         <button id="sectorExport">导出 CSV</button>
       </div>
     </div>
     <section class="panel sectorPlot">
       <div class="toolbar">
-        <h2><select id="sectorMetric" aria-label="切换行业指标">${Object.entries(sectorMetrics).map(([key,m])=>
-          '<option value="'+key+'">'+m.label+'</option>').join("")}</select>
-          <small id="sectorUnit"></small>${helpButton("行业走势")}</h2>
+        <h2><span id="sectorLabel"></span><small id="sectorUnit"></small>${helpButton("行业走势")}</h2>
         <div id="sectorPeriods">${[...periods,days.length].map(n=>
           '<button data-days="'+n+'">'+(n===days.length?'全部':n+' 日')+'</button>').join('')}</div>
       </div>
@@ -112,6 +112,7 @@ function showSectors(){
     const format=v=>v==null?"—":(cumulative?signed(v):key==="share"&&v<0.1?v.toFixed(4):fixed(v))+unit;
     const baseDays=new Set([...selected].map(item=>item.baseDay));
     const base=key==="index"?(baseDays.size===1?"基日 "+[...baseDays][0]+"。":"各行业基日见悬浮提示。"):"";
+    text("sectorLabel",label);
     text("sectorUnit","（"+unit+"）");
     text("sectorNote",base+desc);
     surface.setAttribute("aria-label",label+"，指向曲线查看详情");
