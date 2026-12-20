@@ -1,4 +1,4 @@
-"""供 Actions 在项目根目录运行。snapshots 分支只保存两份已公开的网页数据。"""
+"""供 Actions 在项目根目录运行。snapshots 分支只保存已公开的网页数据。"""
 import argparse
 import json
 import os
@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 
-FILES = ("website/data.js", "website/market.js")
+FILES = ("website/data.js", "website/market.js", "website/boards.js")
 REF = "refs/heads/snapshots"
 
 
@@ -21,12 +21,16 @@ def date_of(content):
 
 def main(action):
     parent = None
+    existing = set()
     if git("ls-remote", "--heads", "origin", REF).strip():
         git("fetch", "--depth=1", "origin", REF)
         parent = git("rev-parse", "FETCH_HEAD").decode().strip()
+        existing = set(git("ls-tree","-r","--name-only",parent).decode().splitlines())
     if action == "restore":
         if parent:
             for name in FILES:
+                if name not in existing:
+                    continue
                 cloud = git("show", f"{parent}:{name}")
                 # 初次升级时，旧分支只有市盈率，不能覆盖新版估值快照。
                 if name == "website/data.js" and b'"fundamentals":' not in cloud:
@@ -48,7 +52,7 @@ def main(action):
             print("网页快照未变化")
             return
         for name in FILES:
-            if date_of(git("show", f"{parent}:{name}")) > date_of(Path(name).read_bytes()):
+            if name in existing and date_of(git("show", f"{parent}:{name}")) > date_of(Path(name).read_bytes()):
                 raise ValueError("拒绝发布更早的行情")
     args = ["-p", parent] if parent else []
     commit = git("-c", "user.name=github-actions[bot]", "-c",

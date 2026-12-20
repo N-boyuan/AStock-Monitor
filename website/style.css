@@ -257,6 +257,17 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
 }
 
 /* 行业图与多选面板 */
+#boardGroups{display:flex;gap:5px;padding:10px 0;border-bottom:1px solid var(--line)}
+#boardGroups button{white-space:nowrap;color:var(--soft);font-weight:500;padding:9px 15px}
+#boardGroups button[aria-pressed=true]{color:var(--blue);background:var(--tint);font-weight:650}
+#sectorPage .heading{margin:20px 0 10px}
+.boardNote{font-size:13px;color:var(--soft);line-height:1.7;margin-bottom:14px}
+@media(max-width:720px){
+ #boardGroups{gap:0;justify-content:space-between;padding:6px 0}
+ #boardGroups button{font-size:clamp(11px,3.35vw,13px);padding:9px 3px}
+ .boardNote{font-size:12px;margin-bottom:10px}
+ #sectorPage .heading{margin-top:12px}
+}
 .industry-actions,.pickerFoot,#sectorLegend,#sectorLegend span{display:flex;align-items:center;gap:10px}
 #selectSectors,#applySectors{background:var(--blue);color:white;padding:9px 15px;border-radius:9px}
 #selectSectors:hover,#applySectors:hover{filter:brightness(1.08)}

@@ -10,10 +10,43 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from website import update
+from src.data import board_indices
 from src.features.market_history import industry_index, industry_metrics
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_board_series(self):
+        boards = update.snapshot(update.BOARDS,update.BOARD_PREFIX)
+        for key in (*board_indices.LEVELS,"concept"):
+            group = boards["groups"][key]
+            days = group["days"]
+            self.assertEqual(days,sorted(set(days)))
+            self.assertLessEqual(days[-1],boards["asOf"])
+            self.assertTrue(group["items"])
+            self.assertEqual(len({i["code"] for i in group["items"]}),len(group["items"]))
+            for row in group["items"]:
+                data = row["history"]
+                for values in data.values():
+                    self.assertEqual(len(values),len(days))
+                self.assertGreater(data["index"][-1],0)
+                for n in (5,10,20,60):
+                    start = data["index"][-1-n]
+                    expected = 100*(data["index"][-1]/start-1) if start else None
+                    self.assertEqual(row[str(n)],expected)
+
+    def test_board_gap_and_daily_units(self):
+        days = ["2026-05-20","2026-05-21","2026-05-22"]
+        def sample(url,params):
+            return {"code":"BK1128","name":"CPO概念","klines":[
+                day+",1,100,2,3,4,125000000,0,2.1,1,4.2" for day in (days[0],days[-1])]}
+        rows = board_indices.concept_rows("BK1128",days,sample)
+        item, = board_indices.snapshot(rows,days)["items"]
+        self.assertEqual(item["history"]["amount"],[1.25,None,1.25])
+        self.assertEqual(item["starts"],{"0":2.1,"2":2.1})
+        self.assertEqual(item["turn"],4.2)
+        with self.assertRaises(ValueError):
+            board_indices.snapshot(rows,days[:-1])
+
     @classmethod
     def setUpClass(cls):
         payload = json.loads(update.TARGET.read_text(encoding="utf-8").removeprefix(update.PREFIX).rstrip(";\n"))

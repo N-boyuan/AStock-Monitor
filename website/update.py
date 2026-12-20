@@ -25,6 +25,23 @@ INDICES = {"000001": "上证指数", "000300": "沪深300", "000985": "中证全
            "000688": "科创50", "000922": "中证红利", "932000": "中证2000"}
 PANEL = TARGET.with_name("market.js")
 PANEL_PREFIX = "window.MARKET_DATA="
+BOARDS = TARGET.with_name("boards.js")
+BOARD_PREFIX = "window.BOARD_DATA="
+
+
+def refresh_boards(series, rebuild=False):
+    """单独刷新发布方板块指数。仅传递日期，不依赖本地全市场个股缓存。"""
+    from src.data.board_indices import refresh
+    days = [row[0] for row in series["000001"][-146:]]
+    old = snapshot(BOARDS, BOARD_PREFIX) if BOARDS.exists() else {}
+    if old.get("asOf","") > days[-1]:
+        raise ValueError("拒绝回退板块指数日期")
+    groups = old.get("groups",{})
+    if not rebuild and len(groups)==4 and all(group["days"][-1]==days[-1] for group in groups.values()):
+        return
+    updated = refresh(days,groups)
+    if updated:
+        write_js(BOARDS, BOARD_PREFIX, dict(asOf=max(g["days"][-1] for g in updated.values()),groups=updated))
 
 
 def years_ago(day, n):
@@ -181,7 +198,7 @@ def main(args):
     saved = WORKSPACE / "site-snapshot"
     # Actions 检出的是仓库中的初始数据。恢复已成功生成的较新快照，避免分批补数时倒退。
     if args.ci_cache:
-        for path, prefix in [(TARGET,PREFIX), (PANEL,PANEL_PREFIX)]:
+        for path, prefix in [(TARGET,PREFIX), (PANEL,PANEL_PREFIX), (BOARDS,BOARD_PREFIX)]:
             cached = saved / path.name
             if not cached.exists():
                 continue
@@ -201,9 +218,10 @@ def main(args):
             print(f"{name}  {len(rows)} 条  最新 {rows[-1][0]}  PE-TTM {rows[-1][1]:.2f} 倍", flush=True)
         previous = snapshot(TARGET, PREFIX).get("fundamentals", {}) if TARGET.exists() else {}
         save(series, fundamentals=refresh_fundamentals(series, previous))
+        refresh_boards(series, args.rebuild)
     market(series, offline=args.offline, rebuild=args.rebuild, batch=args.batch)
     if args.ci_cache:
-        for path in (TARGET,PANEL):
+        for path in (TARGET,PANEL,BOARDS):
             atomic(saved/path.name, path.read_bytes())
 
 

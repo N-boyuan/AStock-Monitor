@@ -1,35 +1,106 @@
 "use strict";
-// 仅累计涨跌幅随区间起点重新计算，其余指标按真实日期截取已发布的序列。
+// 按需加载，避免进入大盘或情绪页面时就下载所有行业历史序列。
+let boardRequest;
 function showSectors(){
   const host=$("sectorPage");
-  setSource("BaoStock");
-  text("asOf","数据截至 "+(market.sectorDay||"暂无"));
-  const days=market.sectorDays||[];
-  const items=[...market.industries].sort((a,b)=>a.name.localeCompare(b.name,"zh"));
+  let active=true,dispose;
+  const choices={sw1:"申万一级",sw2:"申万二级",sw3:"申万三级",concept:"概念示例",csrc:"证监会行业"};
+  function mount(key){
+    dispose?.();
+    dispose=renderBoards(key,choices);
+    all("#boardGroups button").forEach(b=>b.onclick=()=>{
+      if(b.dataset.group!==key)mount(b.dataset.group);
+    });
+  }
+  const start=()=>{
+    if(!active)return;
+    mount(window.BOARD_DATA?.groups?.sw2?"sw2":"csrc");
+  };
+  if(window.BOARD_DATA)start();
+  else{
+    host.innerHTML='<p role="status">正在加载板块行情…</p>';
+    boardRequest??=new Promise(resolve=>{
+      const script=document.createElement("script");
+      script.src="boards.js?v=1";
+      script.onload=resolve;
+      script.onerror=()=>{boardRequest=null;resolve()};
+      document.head.append(script);
+    });
+    boardRequest.then(start);
+  }
+  return ()=>{active=false;dispose?.()};
+}
+
+// 申万和概念直接使用发布方点位。申万偶有整日报表缺失，跨缺口只比较两端点位。
+function boardReturns(item,first,last){
+  const prices=item.history.index;
+  const change=item.starts[first];
+  const start=prices[first-1]??(prices[first]!=null&&change!=null?prices[first]/(1+change/100):null);
+  return prices.slice(first,last+1).map(v=>v!=null&&start>0?100*(v/start-1):null);
+}
+
+function renderBoards(keyGroup,choices){
+  const host=$("sectorPage");
+  const groups=window.BOARD_DATA?.groups||{},board=groups[keyGroup];
+  const concept=keyGroup==="concept",labelGroup=choices[keyGroup];
+  const source=board?(concept?"东方财富":"申万宏源研究"):"BaoStock";
+  setSource(source);
+  if(board)$("source").href=concept?"https://data.eastmoney.com/bkzj/gn.html":"https://www.swsresearch.com/institute_sw/allIndex/analysisIndex";
+  const days=board?.days||market.sectorDays||[],day=days.at(-1);
+  text("asOf","数据截至 "+(day||"暂无"));
+  const items=[...(board?.items||market.industries)].sort((a,b)=>a.name.localeCompare(b.name,"zh"));
   if(!days.length||!items.length){
     host.innerHTML="<p>暂无完整的行业数据，请更新市场快照。</p>";
     return ()=>{};
   }
   const periods=[5,10,20,60,120].filter(n=>n<days.length);
+  const metrics=board?{
+    daily:{label:"累计涨跌幅",unit:"%",desc:"相对区间首日前一个交易日的收盘点位计算，包含首日涨跌。缺少前收时采用首日公布的涨跌幅。"},
+    index:{label:"板块指数点位",unit:"点",desc:"发布方公布的收盘点位。各指数基日和基点可能不同，比较涨跌请用累计涨跌幅。"},
+    ...(concept?{amount:{label:"板块成交额",unit:"亿元",desc:"东方财富公布的板块当日成交额。不同概念可能包含同一股票，不宜相加。"}}:{
+      share:{label:"成交额占比",unit:"%",desc:"申万指数日报公布的成交额占比，选择板块不会改变分母。"},
+      pe:{label:"市盈率",unit:"倍",desc:"申万指数日报披露的行业市盈率。未披露的日期留空。"},
+      pb:{label:"市净率",unit:"倍",desc:"申万指数日报披露的行业市净率，反映市场价格相对账面净资产的水平。"}
+    }),
+    turn:{label:"换手率",unit:"%",desc:"发布方披露的板块当日换手率，反映交易活跃程度。"}
+  }:sectorMetrics;
+  const cols=board?["name","1","5","10","20","60",...(concept?["amount","turn"]:["share","turn","pe","pb"])]:
+    ["name","1","5","10","20","60","n","amount","turn","up","boards","pe","pb"];
+  const fields=board?[
+    [concept?"概念板块":"申万行业",labelGroup+"的指数名称。可在选择板块时搜索名称或代码。"],
+    ["当日","发布方公布的当日涨跌幅。"],
+    ...[5,10,20,60].map(n=>[n+" 日","最新收盘点位相对 "+n+" 个交易日前的涨跌幅。"]),
+    ...cols.slice(6).map(k=>[metrics[k].label+(metrics[k].unit==="%"?"":"（"+metrics[k].unit+"）"),metrics[k].desc])
+  ]:supplementGuides["行业排名"].fields;
+  supplementGuides["板块走势"]={summary:board?"比较板块涨跌、交易热度和相对表现。多选时顶部统计以期末有数据的板块为样本。":supplementGuides["行业走势"].summary,
+    fields:Object.values(metrics).map(m=>[m.label,m.desc])};
+  supplementGuides["板块排名"]={summary:"按所选分类最新交易日排名，点击列名切换排序。",fields};
+  const missing=days.filter((_,i)=>items.every(item=>item.history?.index?.[i]==null));
+  const context=board?(concept?"已收录 "+items.length+" 个概念，成分股可能重叠。":"共 "+items.length+" 个行业，使用申万发布的指数行情。"):"按历史分类每日等权计算，基日收盘为 1000 点。";
+  const note=(day<market.asOf?"更新滞后 · ":"")+source+" · "+context+
+    (missing.length?" 缺报 "+missing.slice(0,3).join("、")+(missing.length>3?" 等 "+missing.length+" 日":"")+"，缺口留空。":"");
   const end=days.length-1;
   let first=periods.includes(60)?days.length-60:0,last=end,order="1",direction=-1;
   const selected=new Set(items);
   host.innerHTML=`
-    <div class="heading"><h2>行业表现${helpButton("行业走势")}</h2>
+    <div id="boardGroups" role="group" aria-label="板块分类">${Object.entries(choices).filter(([k])=>groups[k]||k==="csrc").map(([k,v])=>
+      '<button data-group="'+k+'" aria-pressed="'+(k===keyGroup)+'">'+v+'</button>').join("")}</div>
+    <div class="heading"><h2>板块表现${helpButton("板块走势")}</h2>
       <div class="industry-actions">
         <button id="selectSectors" aria-haspopup="dialog"></button>
-        <select id="sectorMetric" aria-label="切换行业指标">${Object.entries(sectorMetrics).map(([key,m])=>
+        <select id="sectorMetric" aria-label="切换板块指标">${Object.entries(metrics).map(([key,m])=>
           '<option value="'+key+'">'+m.label+'</option>').join("")}</select>
         <button id="sectorExport">导出 CSV</button>
       </div>
     </div>
+    <div class="boardNote">${escapeText(note)}${!window.BOARD_DATA?" 其他板块行情暂未加载。":""}</div>
     <div id="sectorChart"></div>
-    <div class="section-title"><h2>行业排名${helpButton("行业排名")}</h2><span>截至 ${escapeText(market.sectorDay)} · 点击列名排序 · 估值中位数仅计正值</span></div>
+    <div class="section-title"><h2>板块排名${helpButton("板块排名")}</h2><span>截至 ${escapeText(day)} · 点击列名排序${board?"":" · 估值中位数仅计正值"}</span></div>
     <section class="panel sectorTable"><div class="scroll"><table><thead><tr id="sort"></tr></thead>
       <tbody id="sectorRows"></tbody></table></div></section>
     <dialog id="sectorPicker">
-      <div class="toolbar"><h2>选择行业</h2><button id="closePicker" aria-label="关闭">×</button></div>
-      <input type="search" id="searchSectors" placeholder="搜索行业名称或代码" aria-label="搜索行业">
+      <div class="toolbar"><h2>选择板块 · ${labelGroup}</h2><button id="closePicker" aria-label="关闭">×</button></div>
+      <input type="search" id="searchSectors" placeholder="搜索板块名称或代码" aria-label="搜索板块">
       <div class="toolbar"><div><button id="allSectors">全选</button> <button id="clearSectors">清空</button></div><span id="chosenCount"></span></div>
       <div id="sectorOptions"></div>
       <div class="pickerFoot"><button id="cancelPicker">取消</button><button id="applySectors">确定</button></div>
@@ -47,7 +118,7 @@ function showSectors(){
   const picker=$("sectorPicker");
   const options=$("sectorOptions");
   const search=$("searchSectors");
-  options.innerHTML=items.map((r,i)=>'<label><input type="checkbox" value="'+i+'">'+escapeText(r.name)+'</label>').join("");
+  options.innerHTML=items.map((r,i)=>'<label><input type="checkbox" value="'+i+'">'+escapeText(r.name+(r.code?" "+r.code:""))+'</label>').join("");
   const boxes=all("#sectorOptions input");
   function check(){
     const n=boxes.filter(b=>b.checked).length;
@@ -63,7 +134,7 @@ function showSectors(){
   };
   search.oninput=()=>{
     const q=search.value.trim().toLowerCase();
-    boxes.forEach((b,i)=>b.parentNode.hidden=!items[i].name.toLowerCase().includes(q));
+    boxes.forEach(b=>b.parentNode.hidden=!b.parentNode.textContent.toLowerCase().includes(q));
   };
   options.onchange=check;
   $("clearSectors").onclick=()=>{boxes.forEach(b=>b.checked=false);check()};
@@ -75,9 +146,8 @@ function showSectors(){
     picker.close();
     refresh();
   };
-  const cols=["name","1","5","10","20","60","n","amount","turn","up","boards","pe","pb"];
-  const headers=Object.fromEntries(cols.map((key,i)=>[key,supplementGuides["行业排名"].fields[i][0]]));
-  const rates=["1","5","10","20","60","turn","up"];
+  const headers=Object.fromEntries(cols.map((key,i)=>[key,fields[i][0]]));
+  const rates=["1","5","10","20","60","turn","up","share"];
   const formatted=(v,k)=>v==null?"":(["name","n","boards"].includes(k)?v:fixed(v)+(rates.includes(k)?"%":""));
   let rows;
   function table(){
@@ -96,7 +166,7 @@ function showSectors(){
       return "<td>"+escapeText(formatted(v,c))+"</td>";
     }).join("")+"</tr>").join("");
   }
-  $("sectorExport").onclick=()=>download("行业表现_"+market.sectorDay,[cols.map(c=>headers[c]).join(","),
+  $("sectorExport").onclick=()=>download(labelGroup+"_"+day,[cols.map(c=>headers[c]).join(","),
     ...rows.map(r=>cols.map(c=>c==="name"?'"'+r.name.replaceAll('"','""')+'"':formatted(r[c],c)).join(","))]);
   function setRange(a,b){
     if(a===first&&b===last)return;
@@ -125,6 +195,7 @@ function showSectors(){
     if(!preview){
       const lines=[...selected].map(item=>{
         if(key!=="daily")return item.history?.[key]||[];
+        if(board)return boardReturns(item,0,end);
         let wealth=1;
         return item.daily.map(v=>v==null?null:100*((wealth*=1+v/100)-1));
       });
@@ -144,15 +215,15 @@ function showSectors(){
   }
   function draw(){
     tip.hidden=true;
-    const key=metric.value, {label,unit,desc}=sectorMetrics[key];
+    const key=metric.value, {label,unit,desc}=metrics[key];
     const cumulative=key==="daily";
     const number=v=>cumulative?signed(v):key==="share"&&v<0.1?v.toFixed(4):fixed(v);
     const format=v=>v==null?"—":number(v)+unit;
     const baseDays=new Set([...selected].map(item=>item.baseDay));
-    const base=key==="index"?(baseDays.size===1?"基日 "+[...baseDays][0]+"。":"各行业基日见悬浮提示。"):"";
+    const base=!board&&key==="index"?(baseDays.size===1?"基日 "+[...baseDays][0]+"。":"各行业基日见悬浮提示。"):"";
     chart.querySelector(".solid").textContent=label+"（"+unit+"）";
     chart.setAttribute("aria-label",label);
-    text("sectorNote","BaoStock · "+base+desc);
+    text("sectorNote",labelGroup+" · "+base+desc);
     surface.setAttribute("aria-label",label+"，指向曲线或使用左右键查看详情");
     drawPreview(key);
     const period=last-first+1;
@@ -160,7 +231,10 @@ function showSectors(){
     all("[data-days]").forEach(b=>b.setAttribute("aria-pressed",last===end&&+b.dataset.days===period));
     for(const item of selected){
       let values;
-      if(cumulative){
+      if(cumulative&&board){
+        values=boardReturns(item,first,last);
+        if(!values.some(v=>v!=null))continue;
+      }else if(cumulative){
         const changes=item.daily.slice(first,last+1);
         if(changes.some(v=>v==null)||changes.length!==period)continue;
         let wealth=1;
@@ -176,13 +250,13 @@ function showSectors(){
     const dates=days.slice(first+offset,last+1),count=dates.length;
     for(const s of series)s.values=s.values.slice(offset);
     text("sectorDates",dates[0]+" 至 "+dates.at(-1));
-    text("sectorCount","显示 "+series.length+" / "+selected.size+" 个行业");
+    text("sectorCount","显示 "+series.length+" / "+selected.size+" 个板块");
     const legend=$("sectorLegend");
     stats.hidden=!series.length;
     refs.median.hidden=true;
     surface.onkeydown=null;
     if(!series.length){
-      legend.textContent="所选区间暂无可用数据，请调整日期或行业。";
+      legend.textContent="所选区间暂无可用数据，请调整日期或板块。";
       graph.replaceChildren();
       surface.onpointermove=surface.onpointerdown=null;
       return;
@@ -288,7 +362,7 @@ function showSectors(){
     surface.onpointerleave=surface.onblur=()=>{tip.hidden=true;overlay.replaceChildren()};
   }
   function refresh(){
-    text("selectSectors","选择行业 · "+(selected.size===items.length?"全部":selected.size)+" ▾");
+    text("selectSectors","选择板块 · "+(selected.size===items.length?"全部":selected.size)+" ▾");
     preview=null;
     table();draw();
   }

@@ -20,6 +20,7 @@ __pycache__/
 !/website/app.js
 !/website/data.js
 !/website/market.js
+!/website/boards.js
 !/website/indicators.js
 !/website/sectors.js
 !/website/style.css
@@ -48,6 +49,7 @@ __pycache__/
 !/src/data/eastmoney.py
 !/src/data/index_fundamentals.py
 !/src/data/market_panel.py
+!/src/data/board_indices.py
 !/src/data/quote_cache.py
 !/src/data/stock_days.py
 !/src/data/storage.py

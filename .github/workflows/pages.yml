@@ -73,7 +73,7 @@ jobs:
           python -m unittest discover -s tests -p test_csindex.py
           python -m unittest discover -s website/tests
           mkdir -p "$RUNNER_TEMP/pe-site"
-          cp website/{index.html,style.css,logo.svg,app.js,data.js,market.js,indicators.js,sectors.js} "$RUNNER_TEMP/pe-site/"
+          cp website/{index.html,style.css,logo.svg,app.js,data.js,market.js,boards.js,indicators.js,sectors.js} "$RUNNER_TEMP/pe-site/"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
