@@ -1,12 +1,16 @@
 "use strict";
 
+// 各专题脚本按加载顺序注册，键同时用作分享链接中的稳定标识。
+const industryTopics = {};
+
 // 专题只使用随站发布的资料。切换环节时保留地图、键盘焦点与搜索框。
-function showIndustry(){
+function showIndustry(topic){
   const host=$("analytics"), footer=document.querySelector("footer");
   const previousWarning=$("warning").hidden;
   $("warning").hidden=footer.hidden=true;
   text("asOf","专题资料 · 手动更新");
-  const {title,question,stages,nodes}=window.INDUSTRY_DATA;
+  const key=Object.hasOwn(industryTopics,topic)?topic:"pcb";
+  const {title,question,overview,stages,nodes}=industryTopics[key];
   const h=escapeText;
   const firms=nodes.flatMap(n=>n.firms);
   const byId=new Map(nodes.map(n=>[n.id,n]));
@@ -15,9 +19,15 @@ function showIndustry(){
   host.innerHTML=`<div class="industry">
     <div class="chainHeading">
       <div><h1>${h(title)}</h1><p>${h(question)}</p></div>
-      <div class="chainLookup" role="search">
-        <input type="search" id="chainSearch" aria-label="搜索环节、公司或股票代码" placeholder="搜索环节、公司或股票代码" autocomplete="off" aria-controls="chainMatches">
-        <div id="chainMatches" hidden></div>
+      <div class="chainControls">
+        <select id="chainSelect" aria-label="选择产业链">
+          ${Object.entries(industryTopics).map(([id,t])=>
+            `<option value="${h(id)}"${id===key?" selected":""}>${h(t.title)}</option>`).join("")}
+        </select>
+        <div class="chainLookup" role="search">
+          <input type="search" id="chainSearch" aria-label="搜索当前产业链的环节、公司或股票代码" placeholder="搜索环节、公司或股票代码" autocomplete="off" aria-controls="chainMatches">
+          <div id="chainMatches" hidden></div>
+        </div>
       </div>
     </div>
     <section class="panel chainOverview" aria-label="产业链地图">
@@ -30,12 +40,17 @@ function showIndustry(){
         </div>`).join("")}
       </div>
       <p class="chainNote">点击环节查看研究判断与公司公告。上下游表示产品用途或加工关系，企业之间的供货关系需另行核实。</p>
-      <div class="chainWatch"><b>研究重点</b> ${h(window.INDUSTRY_DATA.overview)}</div>
+      <div class="chainWatch"><b>研究重点</b> ${h(overview)}</div>
     </section>
     <div id="chainDetail" aria-live="polite"></div>
     <p class="chainEnd">本专题按所列公告人工整理，样本有限。假设与情景仅供研究，未核实的订单和利润不作推算。</p>
   </div>`;
 
+  document.title=title+" · 产业分析 · 市场观察";
+  $("chainSelect").onchange=e=>{
+    const next=e.target.value;
+    location.hash=next==="pcb"?"industry":"industry/"+next;
+  };
   const map=$("chainMap"), detail=$("chainDetail");
   const buttons=new Map(all("#chainMap [data-node]").map(b=>[b.dataset.node,b]));
   let selected;

@@ -7,8 +7,11 @@
 .chainHeading,.chainTitle,.chainRelated,.chainLinks{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
 .chainHeading,.chainTitle{justify-content:space-between}
 .chainHeading{margin:25px 0 18px}
-.chainLookup{position:relative;width:min(100%,285px)}
+.chainControls{display:flex;align-items:center;gap:10px;max-width:100%}
+#chainSelect{min-height:43px;min-width:210px}
+.chainLookup{position:relative;width:265px}
 #chainSearch{border-radius:10px;border:1px solid var(--line);font:inherit;color:var(--ink);background:var(--paper);width:100%;padding:8px 14px}
+#chainSelect:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 #chainSearch:focus{outline:2px solid var(--blue)}
 #chainMatches{position:absolute;inset:calc(100% + 6px) 0 auto;z-index:2;background:var(--paper);padding:6px;border:1px solid var(--line);box-shadow:0 8px 25px #10234b20;border-radius:12px;max-height:310px;overflow:auto}
 #chainMatches button{display:block;width:100%;text-align:left;padding:7px 10px}
@@ -59,6 +62,10 @@
 .caseOutput{background:var(--tint);border-radius:12px;display:grid;text-align:center;align-content:center;color:var(--soft);padding:14px}
 .caseOutput strong{font-size:26px;color:var(--blue)}
 .industry .chainEnd{margin:20px 0 32px}
+@media(max-width:1050px){
+  .chainControls{width:100%;margin-top:6px}
+  .chainLookup{flex:1;min-width:0}
+}
 @media(max-width:820px){
   #chainMap{display:flex;flex-direction:column;gap:9px;margin:12px 0}
   #chainMap svg,.stageLabel span,.chainStage button span{display:none}
@@ -72,6 +79,8 @@
 }
 @media(max-width:720px){
   .chainHeading{margin:16px 0 12px;gap:12px}
+  .chainControls{margin:0}
+  #chainSelect{font-size:16px}
   .chainLookup{width:100%}
   #chainSearch{font-size:16px}
   .chainHeading h1{font-size:22px}
@@ -82,6 +91,9 @@
   .chainCalc input{height:24px}
   .chainWatch{padding:10px 12px}
   .chainWatch b{display:block}
+}
+@media(max-width:540px){
+  .chainControls{display:grid;grid-template-columns:100%}
 }
 @media(max-width:375px){
   .industry{--pad:12px}

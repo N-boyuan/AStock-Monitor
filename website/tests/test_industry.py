@@ -7,19 +7,34 @@ import unittest
 
 
 SITE = Path(__file__).resolve().parents[1]
+TOPICS = {"pcb": "industry-data.js", "embodied": "industry-embodied.js", "space": "industry-space.js"}
 
 
 class IndustryTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        script = (SITE / "industry-data.js").read_text(encoding="utf-8")
-        cls.data = json.loads(script.split("=", 1)[1].strip().removesuffix(";"))
+        cls.topics = {}
+        for key, filename in TOPICS.items():
+            script = (SITE / filename).read_text(encoding="utf-8")
+            data = script.removeprefix(f"industryTopics.{key} = ")
+            cls.topics[key] = json.loads(data.strip().removesuffix(";"))
+
+    def test_topics(self):
+        self.assertEqual([t["title"] for t in self.topics.values()],
+                         ["AI 服务器与高速 PCB", "具身智能", "商业航天"])
+        for t in self.topics.values():
+            self.assertTrue(all(t[k] for k in ("question", "overview", "nodes", "stages")))
 
     def test_graph(self):
-        nodes = self.data["nodes"]
+        for key, data in self.topics.items():
+            with self.subTest(topic=key):
+                self.check_graph(data)
+
+    def check_graph(self, data):
+        nodes = data["nodes"]
         by_id = {n["id"]: n for n in nodes}
         self.assertEqual(len(by_id), len(nodes))
-        last = len(self.data["stages"]) - 1
+        last = len(data["stages"]) - 1
         self.assertEqual({n["stage"] for n in nodes}, set(range(last + 1)))
         for n in nodes:
             with self.subTest(node=n["id"]):
@@ -33,7 +48,7 @@ class IndustryTest(unittest.TestCase):
 
     def test_disclosures(self):
         names = {}
-        for n in self.data["nodes"]:
+        for n in (node for topic in self.topics.values() for node in topic["nodes"]):
             self.assertLessEqual(sum("case" in f for f in n["firms"]), 1)
             for firm in n["firms"]:
                 with self.subTest(company=firm["name"]):
@@ -56,9 +71,10 @@ class IndustryTest(unittest.TestCase):
     def test_release_files(self):
         index = (SITE / "index.html").read_text(encoding="utf-8")
         workflow = (SITE.parent / ".github/workflows/pages.yml").read_text(encoding="utf-8")
-        for name in ("industry.js", "industry-data.js", "industry.css"):
+        for name in ("industry.js", "industry.css", *TOPICS.values()):
             self.assertTrue((SITE / name).is_file())
             self.assertIn(name, index)
             self.assertIn(name, workflow)
-        self.assertLess(index.index("industry.js"), index.index("app.js"))
-        self.assertLess(index.index("industry-data.js"), index.index("app.js"))
+        for filename in TOPICS.values():
+            self.assertLess(index.index("industry.js"), index.index(filename))
+            self.assertLess(index.index(filename), index.index("app.js"))

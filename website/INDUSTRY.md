@@ -1,8 +1,14 @@
 # 产业分析的研究与实现
 
-[在线专题](https://n-boyuan.github.io/AStock-Monitor/#industry) · [研究数据](industry-data.js) · [页面逻辑](industry.js) · [离线校验](tests/test_industry.py)
+[页面逻辑](industry.js) · [离线校验](tests/test_industry.py)
 
-“板块分析”用行情看市场上哪些行业表现强。“产业分析”从一个具体产品出发，研究哪些环节制约交付、哪些公司具备相关业务，以及哪些披露会改变判断。首版研究 AI 服务器、交换机使用的高速印制电路板（PCB）。只覆盖所列产品链，未收录整机全部零部件。
+“板块分析”用行情看市场上哪些行业表现强。“产业分析”从一个具体产品出发，研究哪些环节制约交付、哪些公司具备相关业务，以及哪些披露会改变判断。标题旁的下拉框切换专题，搜索范围限于当前专题。每条链只覆盖选定的产品和应用。
+
+| 在线专题 | 范围 | 研究问题 | 数据文件 |
+| --- | --- | --- | --- |
+| [AI 服务器与高速 PCB](https://n-boyuan.github.io/AStock-Monitor/#industry) | 7 个环节、8 家公司 | 材料升级和出货变化能否带动业务收入 | [pcb](industry-data.js) |
+| [具身智能](https://n-boyuan.github.io/AStock-Monitor/#industry/embodied) | 7 个环节、7 家公司 | 关节、感知和训练能否支撑工业机器人从单工位验证走向复购 | [embodied](industry-embodied.js) |
+| [商业航天](https://n-boyuan.github.io/AStock-Monitor/#industry/space) | 6 个环节、7 家公司 | 卫星、火箭和地面网络的建设如何转化为可持续的通信服务 | [space](industry-space.js) |
 
 ## 一、怎样研究一条产业链
 
@@ -71,11 +77,11 @@ flowchart LR
 
 ## 二、代码如何实现
 
-首版使用随站发布的静态专题，人工核对公告，浏览器负责展示、搜索与计算。无需数据库、行情接口或在线模型。网页离线可读，打开原始公告需要联网。行情定时更新只处理行情快照，专题内容随代码发布。
+各专题随站发布。人工核对公告，浏览器负责展示、搜索与计算。无需数据库、行情接口或在线模型。网页离线可读，打开原始公告需要联网。行情定时更新只处理行情快照，专题内容随代码发布。
 
 ```mermaid
 flowchart LR
-    A[公司公开披露] -->|人工复核| B[industry-data.js]
+    A[公司公开披露] -->|人工复核| B[每条产业链独立的数据文件]
     B --> C[离线结构检查]
     C --> D[GitHub Pages]
     E[indicators.js 页签定义] --> F[app.js 路由]
@@ -88,7 +94,7 @@ flowchart LR
 
 | 文件或字段 | 输入 | 输出与约束 |
 | --- | --- | --- |
-| [industry-data.js](industry-data.js) | 研究问题、摘要、阶段名称和环节列表 | 赋给 window.INDUSTRY_DATA 的对象使用严格 JSON，便于浏览器与标准库测试共用 |
+| industryTopics | 各数据文件注册研究问题、摘要、阶段名称和环节列表 | 以专题标识为键。赋值右侧使用严格 JSON，便于浏览器与标准库测试共用 |
 | nodes[].id / stage / to | 稳定标识、从零起算的阶段、下一层用途标识列表 | 前端由 to 反查上游。每条边前进一层，允许中途加入耗材，终端的 to 为空数组 |
 | role / bottleneck / confirm / reject / watch | 功能、限制条件、验证信号、反例、下次检查项 | 页面将研究判断与公司披露分开显示 |
 | firms[] | name、code、tag、fact、limit、sources | 每项来源为标题与巨潮 PDF 链接。链接路径带日期，页码用 #page=N 指定。标签概括该条证据，不作评级 |
@@ -101,8 +107,8 @@ sequenceDiagram
     participant A as app.js
     participant V as industry.js
     participant S as 专题数据
-    U->>A: 打开产业分析
-    A->>V: showIndustry()
+    U->>A: 打开产业分析或通过下拉框改变网址片段
+    A->>V: 清理旧视图并调用 showIndustry(topic)
     V->>S: 读取本地数据
     S-->>V: 阶段、环节、公司、来源
     V-->>U: 显示地图与首个环节
@@ -120,7 +126,7 @@ sequenceDiagram
 ## 三、如何维护和扩展
 
 1. 更新已有环节时，先打开原文核对报告主体、页码、金额单位与披露时间。同步修改事实、适用范围、案例输入和研究摘要。避免用新一期分子配旧一期分母。
-2. 新增环节时，在 nodes 加入唯一 id 并连接相邻阶段。给出至少一家有原始出处的公司。若继续增加独立专题，建议每条产业链独立保存数据，用专题清单切换，复用地图和详情组件。当前页面只加载一个专题。
+2. 新增环节时，在 nodes 加入专题内唯一的 id 并连接相邻阶段。给出至少一家有原始出处的公司。新增专题时仿照 `industry-embodied.js` 注册独立数据文件。在 HTML 中将脚本放在 `industry.js` 之后、`app.js` 之前。下拉框按注册顺序生成，专题标识用于分享链接。同步更新 .gitignore、Pages 发布清单与网站测试。
 3. 修改静态资源后更新 [index.html](index.html) 对应的版本参数。在仓库根目录执行下方检查。测试覆盖结构和发布清单，公告原文的业务含义仍需人工复核。
 
 ```powershell

@@ -24,6 +24,8 @@ __pycache__/
 !/website/indicators.js
 !/website/sectors.js
 !/website/industry-data.js
+!/website/industry-embodied.js
+!/website/industry-space.js
 !/website/industry.js
 !/website/industry.css
 !/website/INDUSTRY.md

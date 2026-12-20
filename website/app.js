@@ -113,7 +113,8 @@ function jumpToSection(hash){
 }
 function navigate(){
   const hash=location.hash.slice(1);
-  const page=Object.hasOwn(tabs,hash)?hash:"market";
+  const page=hash.startsWith("industry/")?"industry":Object.hasOwn(tabs,hash)?hash:"market";
+  const switchingTopic=currentPage==="industry"&&page==="industry";
   // 页内跳转不重建图表，保留用户在各个模块选择的指标和日期。
   if(page==="market"&&currentPage===page)return jumpToSection(hash);
   currentPage=page;
@@ -130,7 +131,8 @@ function navigate(){
   window.scrollTo(0,0);
   if(page==="industry"){
     $("analytics").className="";
-    cleanups.push(showIndustry());
+    cleanups.push(showIndustry(hash.slice("industry/".length)));
+    if(switchingTopic)$("chainSelect").focus({preventScroll:true});
     return;
   }
   if(page==="sector"){
