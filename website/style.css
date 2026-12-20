@@ -214,7 +214,7 @@ summary span{color:var(--muted);font-weight:400;margin-left:5px}
 .compare i{height:3px;width:16px;border-radius:2px}
 .compare svg{display:block;width:100%;fill:var(--muted);font:12px Arial,sans-serif}
 @media(max-width:720px){
-  #tabs{display:grid;grid-template-columns:repeat(3,1fr);height:auto;gap:0 5px;margin-top:6px}
+  #tabs{display:grid;grid-template-columns:repeat(4,1fr);height:auto;gap:0 5px;margin-top:6px}
   #tabs a{height:34px;text-align:center;font-size:13px}
   .compare span{font-size:11px}
   .compare div{gap:8px 15px}

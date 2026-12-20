@@ -4,7 +4,7 @@ const market = window.MARKET_DATA;
 const benchmarks = {...window.PE_DATA.series, ...market.sz};
 const benchmarkNames = {"000001":"上证指数","000300":"沪深300","000985":"中证全指","000016":"上证50",
   "000905":"中证500","000852":"中证1000","932000":"中证2000","000688":"科创50","000922":"中证红利","399001":"深证成指","399006":"创业板指"};
-const tabs = {market:"大盘分析", mood:"短线情绪", sector:"板块分析"};
+const tabs = {market:"大盘分析", mood:"短线情绪", sector:"板块分析", industry:"产业分析"};
 const meanOf = arr => arr.reduce((a,b)=>a+b,0)/arr.length;
 function moving(data,n,fn=meanOf){
   return data.map((v,i)=>i<n-1?null:fn(data.slice(i-n+1,i+1)));

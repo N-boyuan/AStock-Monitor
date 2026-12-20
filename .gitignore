@@ -23,6 +23,10 @@ __pycache__/
 !/website/boards.js
 !/website/indicators.js
 !/website/sectors.js
+!/website/industry-data.js
+!/website/industry.js
+!/website/industry.css
+!/website/INDUSTRY.md
 !/website/style.css
 !/website/logo.svg
 !/website/README.md
@@ -32,6 +36,7 @@ __pycache__/
 !/website/tests/
 /website/tests/*
 !/website/tests/test_update.py
+!/website/tests/test_industry.py
 !/tests/
 /tests/*
 !/tests/test_csindex.py

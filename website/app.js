@@ -128,6 +128,11 @@ function navigate(){
   $("sectorPage").replaceChildren();
   $("analytics").replaceChildren();
   window.scrollTo(0,0);
+  if(page==="industry"){
+    $("analytics").className="";
+    cleanups.push(showIndustry());
+    return;
+  }
   if(page==="sector"){
     cleanups.push(showSectors());
     return;
