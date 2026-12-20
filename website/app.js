@@ -85,7 +85,6 @@ function pct(v){
   return v==null?"—":'<span class="'+color(v)+'">'+signed(v)+'%</span>';
 }
 
-const quick={mood:["limit_up","limit_down","broken_rate","height"]};
 const groups={index:"指数分析",breadth:"市场广度",money:"资金活跃",style:"市场风格"};
 const defaults={index:"price",breadth:"up_pct",money:"amount",mood:"limit_up",style:"000300000852"};
 let cleanups=[],currentPage;
@@ -228,14 +227,6 @@ function mountChart(tab){
   const title=()=>[prefix(),metric.label].filter(Boolean).join(" · ");
   const formatDiff=i=>diff(i)==null?"—":(diff(i)>0?"+":"")+fmt(diff(i));
   const dayChange=i=>diff(i)==null?"—":formatDiff(i)+(metric.unit==="%"?" 个百分点":metric.unit);
-  function card(m){
-    const list=valid(m.values);
-    if(!list.length)return "";
-    const samples=list.slice(-40).map(p=>p[1]), min=Math.min(...samples), max=Math.max(...samples);
-    const line=samples.map((v,i)=>fixed(92*i/(samples.length-1||1))+","+fixed(30-27*(v-min)/(max-min||1))).join(" ");
-    const last=list.at(-1);
-    return '<button data-key="'+m.key+'" title="'+last[0]+' · '+m.label+'"><span>'+m.label+'</span><strong>'+fmt(last[1],m)+'<small> '+m.unit+'</small></strong><svg viewBox="0 0 92 34" aria-hidden="true"><polyline points="'+line+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>';
-  }
   function choose(key){
     const items=catalogData[tab];
     const options=$("metric").options;
@@ -283,7 +274,6 @@ function mountChart(tab){
       '<button data-month="'+n+'">'+(n>=12?n/12+"年":n+"月")+'</button>').join("")+
       '<button data-month="0">'+(five?"5年":"全部")+'</button>';
     all('[data-ref="periods"] button').forEach(b=>b.onclick=()=>setPeriod(+b.dataset.month));
-    all("[data-key]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.key===metric.key));
     render();
   }
   function sections(key){
@@ -294,9 +284,6 @@ function mountChart(tab){
     $("metric").innerHTML=Object.entries(groups).map(([g,ms])=>'<optgroup label="'+g+'">'+ms.map(m=>
       '<option value="'+m.key+'">'+m.label+'</option>').join("")+'</optgroup>').join("");
     $("help").onclick=()=>showGuide(groupTitle||tabs[tab],guideSummary[tab],groups,metric);
-    $("highlights").innerHTML=(quick[tab]||[]).filter(k=>items[k]).map(k=>card(items[k])).join("");
-    $("highlights").hidden=!quick[tab];
-    all("[data-key]").forEach(b=>b.onclick=()=>choose(b.dataset.key));
     choose(key);
   }
 
