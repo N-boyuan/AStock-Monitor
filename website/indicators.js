@@ -67,18 +67,14 @@ function addBenchmark(code){
     ...[5,10,20,60,120,250].map(n=>["avg"+n,"MA"+n,"点","最近 "+n+" 个交易日收盘点位均值。"])
   ];
   const byKey=new Map(specs.map(spec=>[spec[0],spec]));
-  const categories={
-    "行情走势":["price","ret"],
-    "趋势判断":["avg5","avg10","avg20","avg60","avg120","avg250","slope"],
-    "技术指标":["bias","macd","rsi"],
-    "波动风险":["vol","peak"]
-  };
-  for(const [category,keys] of Object.entries(categories)){
+  function addGroup(category,keys){
     for(const key of keys){
       const [k,l,u,d]=byKey.get(key);
       collect("index",category,k,l,u,d,p.map(([day,pe,c],i)=>[day,cols[k][i],c]),src,code);
     }
   }
+  // 下拉菜单和指标说明都按注册顺序展示，无估值数据的指数自动跳过该组。
+  addGroup("行情走势",["price","ret"]);
   if(p.some(row=>row[1]!=null)){
     collect("index","估值与盈利","pe","滚动市盈率","倍","衡量指数价格相当于成分公司过去十二个月盈利的多少倍。",p,src,code);
   }
@@ -95,6 +91,9 @@ function addBenchmark(code){
     collect("index","估值与盈利","roe","净资产收益率","%",roeNote,
       dates.map(([d,pb,roe,pe])=>[d,roe,pb,pe]),provider,code,sample+(direct?"":"估算所用市盈率与页面展示值的来源不同。"));
   }
+  addGroup("趋势判断",["avg5","avg10","avg20","avg60","avg120","avg250","slope"]);
+  addGroup("技术指标",["bias","macd","rsi"]);
+  addGroup("波动风险",["vol","peak"]);
 }
 daily("breadth","涨跌分布",[
  ["up_pct","上涨比例","%","上涨家数除以全部有效交易家数，分母含平盘。"],["median_pct","涨跌幅中位数","%","把股票按涨跌幅排序，取中间水平，比平均值更少受极端涨跌影响。"],
