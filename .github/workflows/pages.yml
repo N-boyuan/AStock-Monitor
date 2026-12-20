@@ -70,6 +70,7 @@ jobs:
       - name: Check and stage public assets
         run: |
           python website/cloud.py restore
+          python website/update.py --status >> "$GITHUB_STEP_SUMMARY"
           python -m unittest discover -s tests -p test_csindex.py
           python -m unittest discover -s website/tests
           mkdir -p "$RUNNER_TEMP/pe-site"

@@ -18,7 +18,7 @@
 #chainMatches span{display:block;color:var(--soft);font-size:12px}
 #chainMatches p{margin:6px 10px}
 .chainTitle>span,.chainRelated,.chainNote,.chainEnd,.chainLinks{font-size:13px;color:var(--soft)}
-#chainMap{position:relative;display:grid;grid-template-columns:repeat(var(--stages),minmax(0,1fr));gap:6%;margin:18px 0}
+#chainMap{position:relative;display:grid;grid-template-columns:repeat(var(--stages),minmax(0,1fr));gap:6%;margin:0 0 18px}
 #chainMap svg{position:absolute;width:100%;height:100%;fill:none;stroke:var(--muted);stroke-width:1.4;stroke-linejoin:round;pointer-events:none}
 #chainMap path.linked{stroke:var(--blue);stroke-width:2}
 .chainStage{display:flex;flex-direction:column;position:relative}
@@ -67,7 +67,7 @@
   .chainLookup{flex:1;min-width:0}
 }
 @media(max-width:820px){
-  #chainMap{display:flex;flex-direction:column;gap:9px;margin:12px 0}
+  #chainMap{display:flex;flex-direction:column;gap:9px;margin:0 0 12px}
   #chainMap svg,.stageLabel span,.chainStage button span{display:none}
   .chainStage{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
   .stageLabel{margin:0;min-width:5em;font-size:13px}

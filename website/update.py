@@ -120,6 +120,46 @@ def snapshot(path, prefix):
     return json.loads(path.read_text(encoding="utf-8").removeprefix(prefix).rstrip(";\n"))
 
 
+def status_report(indices, panel, boards):
+    """列出各来源的实际观测日。对照指数快照，不推测当日是否开市。"""
+    from src.data.board_indices import LEVELS
+
+    reference = indices["asOf"]
+    lines = ["## 网站快照覆盖日期", "", f"对照日为指数快照末日 {reference}。各来源可能独立沿用旧数据。",
+             "", "| 数据 | 观测频率 | 最新观测日 | 与对照日比较 |", "| --- | --- | --- | --- |"]
+
+    def row(name, day, weekly=False):
+        if not day:
+            state = "缺少记录"
+        elif weekly:
+            state = "按来源采样"
+        else:
+            state = "同日" if day == reference else "较早" if day < reference else "较新"
+        cadence = "以周为主" if weekly else "交易日"
+        lines.append(f"| {name} | {cadence} | {day or '—'} | {state} |")
+
+    row("九个指数收盘及滚动市盈率", reference)
+    for code, label in (("399001", "深证成指"), ("399006", "创业板指")):
+        rows = panel.get("sz", {}).get(code, [])
+        row(label, rows[-1][0] if rows else None)
+    row("市场广度、成交统计与短线情绪", panel["asOf"])
+    row("分单资金", max(panel.get("flow", {}), default=None))
+    row("证监会行业", panel.get("sectorDay"))
+    for key, label in LEVELS.items():
+        days = boards["groups"].get(key, {}).get("days", [])
+        row("申万" + label, days[-1] if days else None)
+    days = boards["groups"].get("concept", {}).get("days", [])
+    row("概念样本", days[-1] if days else None)
+    for code, name in INDICES.items():
+        rows = indices.get("fundamentals", {}).get(code, {}).get("rows", [])
+        row(name + " 市净率与净资产收益率", rows[-1][0] if rows else None,
+            weekly=code in index_fundamentals.FUND_CODES)
+    if panel.get("warnings"):
+        lines.extend(["", "市场面板提示　" + "、".join(panel["warnings"])])
+    lines.extend(["", "产业链专题由人工维护。季报披露后复核公司数据，重大公告随时复核。"])
+    return "\n".join(lines)
+
+
 def market(series, *, offline=False, rebuild=False, batch=None):
     """市场截面与指数分开更新。主数据缺失保留旧面板，附加数据按实际日期展示。"""
     old = snapshot(PANEL, PANEL_PREFIX) if PANEL.exists() else {}
@@ -227,12 +267,16 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="刷新指数和全市场指标")
+    parser.add_argument("--status", action="store_true", help="只读三份快照，输出各来源覆盖日期，不联网更新")
     parser.add_argument("--offline", action="store_true", help="仅使用已保存指数及本地市场缓存")
     parser.add_argument("--rebuild", action="store_true", help="即使交易日未变也重算市场和行业")
     parser.add_argument("--batch", type=int, help="单次补取整日快照的最大天数，供 CI 分批预热")
     parser.add_argument("--ci-cache", action="store_true", help="GitHub Actions 恢复和保存网页快照")
     parser.add_argument("--log", action="store_true", help="后台运行，写入最近一次执行日志")
     args = parser.parse_args()
+    if args.status:
+        print(status_report(snapshot(TARGET, PREFIX), snapshot(PANEL, PANEL_PREFIX), snapshot(BOARDS, BOARD_PREFIX)))
+        raise SystemExit(0)
     if args.batch is not None and args.batch < 1:
         parser.error("--batch 必须为正整数")
     if args.log:

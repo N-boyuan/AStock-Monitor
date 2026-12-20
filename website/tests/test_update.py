@@ -15,6 +15,41 @@ from src.features.market_history import industry_index, industry_metrics
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_status_uses_actual_dates_per_source(self):
+        indices = {"asOf": "2026-12-18", "fundamentals": {
+            "000300": {"rows": [["2026-12-14", 1.1, 8, None]]}}}
+        panel = {"asOf": "2026-12-18", "flow": {"2026-12-17": {}}, "warnings": ["分单缺报"]}
+        boards = {"groups": {"sw2": {"days": ["2026-12-16"]}}}
+        report = update.status_report(indices, panel, boards)
+        self.assertIn("沪深300 市净率与净资产收益率 | 以周为主 | 2026-12-14 | 按来源采样", report)
+        self.assertIn("分单资金 | 交易日 | 2026-12-17 | 较早", report)
+        self.assertIn("申万二级行业 | 交易日 | 2026-12-16 | 较早", report)
+        self.assertIn("概念样本 | 交易日 | — | 缺少记录", report)
+        self.assertIn("分单缺报", report)
+
+    def test_refresh_independent_sw_coverage(self):
+        """一次刷新同时覆盖正常、缺报、改名退出的旧行业。"""
+        days = ["2026-12-17", "2026-12-18"]
+        previous = {"sw2": {"days": days[:1]}, "concept": {"days": days[:1], "items": []}}
+
+        def sample(level, days, read):
+            count = {"sw1": 31, "sw2": 131, "sw3": 336}[level]
+            rows = {}
+            for i in range(count):
+                for day in days:
+                    code = f"{i:06d}"
+                    if level == "sw2" and day == days[0]:
+                        code = f"{i+1000:06d}"  # 记录数足够，但当日名单缺少历史。
+                    rows[code, day] = dict(name=code, index=100, change=0)
+            return rows
+
+        with patch.object(board_indices, "sw_rows", sample), patch.object(board_indices, "THEMES", {}):
+            result = board_indices.refresh(days, previous)
+        self.assertEqual(len(result["sw1"]["items"]), 31)
+        self.assertEqual(len(result["sw3"]["items"]), 336)
+        self.assertEqual(result["sw2"], previous["sw2"])
+        self.assertEqual(result["concept"], previous["concept"])
+
     def test_board_series(self):
         boards = update.snapshot(update.BOARDS,update.BOARD_PREFIX)
         for key in (*board_indices.LEVELS,"concept"):

@@ -18,7 +18,7 @@ function showIndustry(topic){
     <strong>${h(n.name)}</strong><span>${n.firms.map(f=>h(f.name)).join(" · ")}</span></button>`;
   host.innerHTML=`<div class="industry">
     <div class="chainHeading">
-      <div><h1>${h(title)}</h1><p>${h(question)}</p></div>
+      <div><h1 id="chainHeading">产业链地图</h1><p>${h(question)}</p></div>
       <div class="chainControls">
         <select id="chainSelect" aria-label="选择产业链">
           ${Object.entries(industryTopics).map(([id,t])=>
@@ -30,8 +30,7 @@ function showIndustry(topic){
         </div>
       </div>
     </div>
-    <section class="panel chainOverview" aria-label="产业链地图">
-      <div class="chainTitle"><h2>产业链地图</h2><span>${nodes.length} 个环节 · ${new Set(firms.map(f=>f.code)).size} 家 A 股公司</span></div>
+    <section class="panel chainOverview" aria-labelledby="chainHeading">
       <div id="chainMap" style="--stages:${stages.length}">
         <svg aria-hidden="true"></svg>
         ${stages.map((stage,i)=>`<div class="chainStage">
@@ -39,7 +38,8 @@ function showIndustry(topic){
           <div>${nodes.filter(n=>n.stage===i).map(nodeButton).join("")}</div>
         </div>`).join("")}
       </div>
-      <p class="chainNote">点击环节查看研究判断与公司公告。上下游表示产品用途或加工关系，企业之间的供货关系需另行核实。</p>
+      <div class="chainNote chainTitle"><span>点击环节查看研究判断与公司公告。上下游表示产品用途或加工关系，企业之间的供货关系需另行核实。</span>
+        <span>${nodes.length} 个环节 · ${new Set(firms.map(f=>f.code)).size} 家 A 股公司</span></div>
       <div class="chainWatch"><b>研究重点</b> ${h(overview)}</div>
     </section>
     <div id="chainDetail" aria-live="polite"></div>

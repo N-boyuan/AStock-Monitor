@@ -121,7 +121,9 @@ def refresh(days, previous, read=_read):
             data = snapshot(sw_rows(key,days,read),days)
             if len(data["items"]) < {"sw1":30,"sw2":120,"sw3":300}[key]:
                 raise ValueError("当日行业数不足")
-            coverage = len(rows)/(len(days)*len(data["items"]))
+            # 按本层级最新行业名单的有效点位计数，历史已退出的行业不能抵消缺报。
+            valid = sum(value is not None for item in data["items"] for value in item["history"]["index"])
+            coverage = valid / (len(days) * len(data["items"]))
             if coverage < .90:
                 raise ValueError("行业历史区间覆盖不足")
             result[key] = data
