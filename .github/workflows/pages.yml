@@ -5,27 +5,24 @@ on:
   push:
     branches: [main]
   schedule:
-    # UTC. The default daily run is 18:23 in China.
-    - cron: '17 * * * *'
-    - cron: '23 10 * * *'
-    - cron: '43 10 * * 5'
+    # UTC 17:37 = 北京时间次日 01:37。每天只调度一次，留出晚间估值更新窗口。
+    - cron: '37 17 * * *'
 
 permissions:
   contents: read
 
 jobs:
   refresh:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.schedule == '17 * * * *' && vars.PE_FREQUENCY == 'hourly') ||
-      (github.event.schedule == '23 10 * * *' && (vars.PE_FREQUENCY == 'daily' || vars.PE_FREQUENCY == '')) ||
-      (github.event.schedule == '43 10 * * 5' && vars.PE_FREQUENCY == 'weekly')
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     concurrency: market-refresh
     permissions:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - name: Record refresh start
+        run: |
+          echo "行情任务开始时间 $(TZ=CST-8 date '+%F %T')（北京时间，${{ github.event_name }}）" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
@@ -81,3 +78,6 @@ jobs:
           path: ${{ runner.temp }}/pe-site
       - id: deploy
         uses: actions/deploy-pages@v4
+      - name: Record publication time
+        run: |
+          echo "网站发布完成时间 $(TZ=CST-8 date '+%F %T')（北京时间）" >> "$GITHUB_STEP_SUMMARY"
