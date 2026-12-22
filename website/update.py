@@ -49,14 +49,12 @@ def years_ago(day, n):
 
 
 def chart_rows(code, end):
-    """保留略多于五年的交易日，给首日变化和非交易日截止留出余量。"""
-    # 给 MA250、年内新高和收益波动率等计算保留预热期。
-    start = years_ago(end, 5) - timedelta(days=420)
-    points = csindex.valuation_history(code, start, end, allow_missing_pe=code=="932000")
+    """以多只宽基的共同基日为起点。较晚发布的指数仅保留其真实历史。"""
+    points = csindex.valuation_history(code, date(2004, 12, 31), end, allow_missing_pe=True)
     days = [p.day for p in points]
-    # 中证 2000 的早期行情只有点位，首次公布估值之后不得静默丢失 PE。
+    # 早期估值发布不连续，保留空值。连续发布后仍严格检查缺报。
     first_pe = next((i for i, p in enumerate(points) if p.pe_ttm is not None), None)
-    if first_pe is None or any(p.pe_ttm is None for p in points[first_pe:]):
+    if first_pe is None or any(p.pe_ttm is None and p.day > date(2012, 9, 3) for p in points[first_pe:]):
         raise ValueError(f"{code} 缺失滚动市盈率，保留原快照")
     if (len(days) < 1150 or days[0] >= years_ago(days[-1], 5)
             or (end - days[-1]).days > 14
@@ -87,14 +85,16 @@ def refresh_fundamentals(series, previous):
 def save(series, target=TARGET, *, fundamentals=None):
     # 跨指数对齐，尚未全部发布时不混用不同截止日。
     dates = [p[0] for p in series["000001"]]
-    if any([p[0] for p in series[code]] != dates for code in INDICES):
+    if any([p[0] for p in series[code]] != dates[-len(series[code]):] for code in INDICES):
         raise ValueError("指数交易日不一致，请稍后重试")
     if target.exists():
         old = json.loads(target.read_text(encoding="utf-8").removeprefix(PREFIX).rstrip(";\n"))
         if old["asOf"] > dates[-1]:
             raise ValueError("拒绝用较旧行情覆盖已有快照")
-        if {p[0] for p in old["series"]["000001"] if p[0] >= dates[0]} - set(dates):
-            raise ValueError("本次缺少已记录的交易日，保留原快照")
+        for code, rows in old["series"].items():
+            current = {d: pe for d, pe, _ in series[code]}
+            if any(d not in current or (pe is not None and current[d] is None) for d, pe, _ in rows):
+                raise ValueError(f"{code} 本次缺少已记录的行情，保留原快照")
     payload = dict(asOf=dates[-1], series=series)
     if fundamentals is not None:
         payload["fundamentals"] = fundamentals
@@ -216,8 +216,20 @@ def market(series, *, offline=False, rebuild=False, batch=None):
         result["names"] = {c:names[c] for levels in result["ladder"].values() for c in levels if c in names}
         result["sz"] = {}
         for code in ("399001","399006"):
-            result["sz"][code] = optional(code, lambda:source.shenzhen(quotes, "sz."+code, day),
-                                          old.get("sz", {}).get(code, []))
+            prior = old.get("sz", {}).get(code, [])
+
+            def sz_history():
+                rows = source.shenzhen(quotes, "sz."+code, day)
+                if not rows:
+                    raise ValueError(f"{code} 深市行情为空")
+                # 云端缓存可能只覆盖最近数年，保留手动快照中更早的连续历史。
+                rows = [r for r in prior if r[0] < rows[0][0]] + rows
+                expected = [r[0] for r in series["000001"] if r[0] >= rows[0][0]]
+                if [p[0] for p in rows] != expected:
+                    raise ValueError(f"{code} 深市交易日不完整")
+                return rows
+
+            result["sz"][code] = optional(code, sz_history, prior)
         flow = optional("分单资金", lambda:source.flow(dates, offline), {})
         result["flow"] = {**old.get("flow",{}), **flow}
         if str(day) not in flow:
@@ -230,6 +242,41 @@ def market(series, *, offline=False, rebuild=False, batch=None):
                 row.pop(field, None)
         write_js(PANEL, PANEL_PREFIX, result)
         print(f"全市场 {dates[0]} 至 {day}，共 {len(dates)} 个交易日")
+
+
+def warm_published_cache():
+    """按已发布快照的实际日期补建云端行情缓存。同日快照不能代替数据库。"""
+    from src.data import market_panel as source
+    from src.data.stock_days import Quotes
+
+    panel = snapshot(PANEL, PANEL_PREFIX)
+    days = tuple(date.fromisoformat(row["day"]) for row in panel["rows"])
+    if not days or list(days) != sorted(set(days)) or str(days[-1]) != panel["asOf"]:
+        raise ValueError("已发布的市场日期异常，停止补缓存")
+    day = days[-1]
+    with ExitStack() as stack:
+        quotes = Quotes(stack, progress=lambda msg: print(msg, flush=True))
+        known = quotes.store.snapshots("bars", days[0], day)
+        print(f"检查已发布日线 {days[0]} 至 {day}，共 {len(days)} 日，"
+              f"DuckDB 缺 {sum(d not in known for d in days)} 日", flush=True)
+        # 按日事务落库。先复用已有整日快照和原始文件，再向数据源请求缺口。
+        source.prepare(quotes, days)
+        # 在耗时的行业分类查询前，将已提交日线写入主库。
+        quotes.store.db.execute("CHECKPOINT")
+        print(f"已校验全市场日线 {len(days)} 日", flush=True)
+        sectors = [date.fromisoformat(d) for d in panel.get("sectorDays", []) if str(days[0]) <= d <= str(day)]
+        # 附加来源可单独缺报，不能因为它们暂不可用而丢掉已补齐的日线。
+        extras = [("简称", lambda: quotes.market_names(day)),
+                  ("分单资金", lambda: source.flow(days, False))]
+        if sectors:
+            extras.append(("行业", lambda: source.industry_history(quotes, sectors)))
+        for code in ("399001", "399006"):
+            extras.append((code, lambda c=code: source.shenzhen(quotes, "sz." + c, day)))
+        for name, fetch in extras:
+            try:
+                fetch()
+            except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+                print(f"{name} 缓存暂未补齐，将沿用快照。{exc}", flush=True)
 
 
 def main(args):
@@ -248,6 +295,9 @@ def main(args):
                 continue
             if payload["asOf"] > snapshot(path,prefix)["asOf"]:
                 atomic(path, cached.read_bytes())
+    if args.warm_cache:
+        warm_published_cache()
+        return
     if args.offline:
         series = snapshot(TARGET,PREFIX)["series"]
     else:
@@ -268,6 +318,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="刷新指数和全市场指标")
     parser.add_argument("--status", action="store_true", help="只读三份快照，输出各来源覆盖日期，不联网更新")
+    parser.add_argument("--warm-cache", action="store_true", help="只补齐已发布交易日的行情缓存，不改网页快照")
     parser.add_argument("--offline", action="store_true", help="仅使用已保存指数及本地市场缓存")
     parser.add_argument("--rebuild", action="store_true", help="即使交易日未变也重算市场和行业")
     parser.add_argument("--batch", type=int, help="单次补取整日快照的最大天数，供 CI 分批预热")

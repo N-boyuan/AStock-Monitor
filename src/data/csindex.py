@@ -46,6 +46,9 @@ def valuation_history(code: str, start: date, end: date, *, allow_missing_pe=Fal
         day = datetime.strptime(str(row["tradeDate"]), "%Y%m%d").date()
         if day < start:
             continue
+        # 部分指数在端午休市日多出一条零成交占位记录（上证公告〔2018〕21号）。
+        if day == date(2018, 6, 18) and row.get("tradingVol") == row.get("tradingValue") == 0:
+            continue
         # 中证该端点以 peg 表示滚动市盈率，与个股的 PEG 增长估值指标无关。
         pe = None if row["peg"] is None else float(row["peg"])
         close = float(row["close"])

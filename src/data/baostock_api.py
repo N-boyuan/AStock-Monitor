@@ -8,6 +8,22 @@ from .storage import cache
 from src.values import number
 
 
+class _CheckedSocket:
+    """BaoStock 0.9.3 等待报文结束标记时遇到 EOF 会空转，断开时应结束本次查询。"""
+
+    def __init__(self, sock):
+        self.sock = sock
+
+    def __getattr__(self, name):
+        return getattr(self.sock, name)
+
+    def recv(self, *args):
+        block = self.sock.recv(*args)
+        if not block:
+            raise ConnectionError("BaoStock 连接已关闭")
+        return block
+
+
 @contextmanager
 def session():
     """登录失败不进入采集流程；无论查询是否抛错，都恢复原网络超时设置。"""
@@ -21,6 +37,9 @@ def session():
         if bs.login().error_code != "0":
             raise RuntimeError("BaoStock 登录失败")
         try:
+            from baostock.common import context
+            if getattr(context, "default_socket", None) is not None:
+                context.default_socket = _CheckedSocket(context.default_socket)
             yield bs
         finally:
             bs.logout()

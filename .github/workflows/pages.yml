@@ -28,19 +28,38 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: market-cache
         with:
           path: |
             src/backtests/cache/market.duckdb
+            src/backtests/cache/market.duckdb.wal
             workspace/market/data
           key: daily-bars-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: daily-bars-v2-
-      - name: Refresh and verify daily market data
+      - name: Restore snapshots and fill missing trading days
+        id: warm
+        # 用进程超时给后续缓存保存留时间，避免整项任务到达 350 分钟上限。
         run: |
           python website/cloud.py restore
-          python website/update.py
+          timeout -k 30s 215m python -u website/update.py --warm-cache
+      - name: Refresh and verify daily market data
+        run: |
+          timeout -k 30s 100m python -u website/update.py
           python -m unittest discover -s website/tests
           python website/cloud.py save
+      # 单个交易日独立提交。若后续请求失败，保留已入库的交易日供下一次续传。
+      - name: Save market cache including completed days
+        if: >-
+          ${{ !cancelled() && steps.market-cache.outcome == 'success' &&
+              steps.warm.outcome != 'skipped' && hashFiles('src/backtests/cache/market.duckdb') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            src/backtests/cache/market.duckdb
+            src/backtests/cache/market.duckdb.wal
+            workspace/market/data
+          key: ${{ steps.market-cache.outputs.cache-primary-key }}
 
   publish:
     needs: refresh
