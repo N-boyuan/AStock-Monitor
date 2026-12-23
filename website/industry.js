@@ -12,10 +12,11 @@ function showIndustry(topic){
   const key=Object.hasOwn(industryTopics,topic)?topic:"pcb";
   const {title,question,overview,stages,nodes}=industryTopics[key];
   const h=escapeText;
+  const companyName=f=>StockStore.getStock(f.code).name;
   const firms=nodes.flatMap(n=>n.firms);
   const byId=new Map(nodes.map(n=>[n.id,n]));
   const nodeButton=n=>`<button type="button" data-node="${n.id}" aria-controls="chainDetail">
-    <strong>${h(n.name)}</strong><span>${n.firms.map(f=>h(f.name)).join(" · ")}</span></button>`;
+    <strong>${h(n.name)}</strong><span>${n.firms.map(f=>h(companyName(f))).join(" · ")}</span></button>`;
   host.innerHTML=`<div class="industry">
     <div class="chainHeading">
       <div><h1 id="chainHeading">产业链地图</h1><p>${h(question)}</p></div>
@@ -78,7 +79,7 @@ function showIndustry(topic){
       return `<a href="${h(url)}" target="_blank" rel="noopener">${h(label)} · 第 ${h(page)} 页 ↗ <time>${h(date)}</time></a>`;
     });
     return `<article class="panel chainFirm">
-      <div class="chainTitle"><h3>${h(f.name)} <small>${h(f.code)}</small></h3><span>${h(f.tag)}</span></div>
+      <div class="chainTitle"><h3><button type="button" class="memberLink" aria-haspopup="dialog" data-stock="${h(f.code)}">${h(companyName(f))} <small>${h(f.code)}</small></button></h3><span>${h(f.tag)}</span></div>
       <p>${h(f.fact)}</p><p><b>还需核实</b>　${h(f.limit)}</p>
       <div class="chainLinks">${links.join("")}</div>
     </article>`;
@@ -89,7 +90,7 @@ function showIndustry(topic){
     const unit=c.revenueYi*10000/c.volumeWanM;
     const mixChange=((100+c.revenueGrowthPct)/(100+c.volumeGrowthPct)-1)*100;
     return `<section class="panel chainCase">
-      <div class="chainTitle"><h2>量价拆解 · ${h(f.name)}${h(c.product)}</h2><span>${h(c.period)}</span></div>
+      <div class="chainTitle"><h2>量价拆解 · ${h(companyName(f))}${h(c.product)}</h2><span>${h(c.period)}</span></div>
       <p>公司披露销量 ${c.volumeWanM.toLocaleString("zh-CN")} 万米，同比增长 ${c.volumeGrowthPct}%。收入 ${c.revenueYi} 亿元，同比增长 ${c.revenueGrowthPct}%。</p>
       <p>由此估算，每米收入约 <b>${fixed(unit)} 元</b>，同比增长约 <b>${fixed(mixChange)}%</b>。高规格产品占比提升也会拉高均值，单一品种的涨价幅度仍待核实。</p>
       <p>该业务占集团同期约 ${c.groupRevenueYi} 亿元营收的 <b>${fixed(100*c.revenueYi/c.groupRevenueYi)}%</b>。判断对集团利润的影响还需要这项业务的成本和毛利率。</p>
@@ -124,7 +125,7 @@ function showIndustry(topic){
     selected=byId.get(id);
     for(const [key,button] of buttons)button.setAttribute("aria-pressed",key===id);
     const n=selected, example=n.firms.find(f=>f.case);
-    const matched=f=>term && (f.name.includes(term)||f.code.includes(term));
+    const matched=f=>term && (companyName(f).includes(term)||f.code.includes(term));
     const ordered=term?[...n.firms].sort((a,b)=>matched(b)-matched(a)):n.firms;
     const related=(label,list)=>list.length?`<div>${label} ${list.map(v=>
       `<button data-node="${v.id}">${h(v.name)}</button>`).join("")}</div>`:"";
@@ -148,9 +149,9 @@ function showIndustry(topic){
   const search=$("chainSearch"), matches=$("chainMatches");
   function lookup(){
     const term=search.value.trim().toLowerCase();
-    const hits=nodes.filter(n=>[n.name,...n.firms.flatMap(f=>[f.name,f.code])].some(s=>s.toLowerCase().includes(term)));
+    const hits=nodes.filter(n=>[n.name,...n.firms.flatMap(f=>[companyName(f),f.code])].some(s=>s.toLowerCase().includes(term)));
     matches.hidden=!term;
-    matches.innerHTML=hits.map(n=>`<button data-node="${n.id}">${h(n.name)}<span>${n.firms.map(f=>h(f.name+" "+f.code)).join("、")}</span></button>`).join("")
+    matches.innerHTML=hits.map(n=>`<button data-node="${n.id}">${h(n.name)}<span>${n.firms.map(f=>h(companyName(f)+" "+f.code)).join("、")}</span></button>`).join("")
       ||"<p>本专题未收录该环节或公司</p>";
   }
   search.oninput=search.onfocus=lookup;

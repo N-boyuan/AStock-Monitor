@@ -6,17 +6,20 @@
   <meta name="color-scheme" content="light dark">
   <title>A股市场观察</title>
   <link rel="icon" href="logo.svg">
-  <link rel="stylesheet" href="style.css?v=13">
-  <link rel="stylesheet" href="industry.css?v=3">
-  <script defer src="data.js?v=2"></script>
-  <script defer src="market.js?v=7"></script>
-  <script defer src="indicators.js?v=13"></script>
-  <script defer src="sectors.js?v=11"></script>
-  <script defer src="industry.js?v=3"></script>
-  <script defer src="industry-data.js?v=2"></script>
-  <script defer src="industry-embodied.js?v=1"></script>
-  <script defer src="industry-space.js?v=1"></script>
-  <script defer src="app.js?v=14"></script>
+  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="industry.css?v=4">
+  <link rel="stylesheet" href="stock-views.css?v=2">
+  <script defer src="sectors.js?v=15" data-snapshot="local"></script>
+  <script defer src="data.js?v=3"></script>
+  <script defer src="market.js?v=local"></script>
+  <script defer src="stock-store.js?v=1"></script>
+  <script defer src="indicators.js?v=14"></script>
+  <script defer src="industry.js?v=5"></script>
+  <script defer src="industry-data.js?v=4"></script>
+  <script defer src="industry-embodied.js?v=3"></script>
+  <script defer src="industry-space.js?v=3"></script>
+  <script defer src="app.js?v=18"></script>
+  <script defer src="stock-views.js?v=3"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -87,6 +90,15 @@
     </template>
     <footer>数据来源 <div id="sources" hidden><a href="https://www.csindex.com.cn/">中证指数</a> · <a href="https://www.baostock.com/">BaoStock</a> · <a href="https://data.eastmoney.com/zjlx/dpzjlx.html">东方财富</a> · <a href="https://danjuanfunds.com/article/1008.html">雪球基金</a> · <a href="https://www.haiguitouzi.com/pages/index_dailybasic.html?ts_code=000001.SH">海龟投资</a></div><a id="source" target="_blank" rel="noopener"></a><span>日频统计，仅供研究参考</span></footer>
   </main>
+  <div id="stockPreview" hidden role="tooltip"></div>
+  <dialog id="stockDialog" aria-labelledby="stockTitle">
+    <div class="stockHead">
+      <button id="stockBack" type="button" hidden aria-label="返回上一级">‹ 返回</button>
+      <h2 id="stockTitle"></h2>
+      <button id="stockClose" type="button" autofocus aria-label="关闭详情">×</button>
+    </div>
+    <div id="stockContent"></div>
+  </dialog>
   <dialog id="about" aria-labelledby="guideTitle" aria-describedby="guideSummary">
     <div class="guideHeading">
       <form method="dialog"><button aria-label="关闭" autofocus>×</button></form>

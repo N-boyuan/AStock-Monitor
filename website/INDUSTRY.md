@@ -97,7 +97,7 @@ flowchart LR
 | industryTopics | 各数据文件注册研究问题、摘要、阶段名称和环节列表 | 以专题标识为键。赋值右侧使用严格 JSON，便于浏览器与标准库测试共用 |
 | nodes[].id / stage / to | 稳定标识、从零起算的阶段、下一层用途标识列表 | 前端由 to 反查上游。每条边前进一层，允许中途加入耗材，终端的 to 为空数组 |
 | role / bottleneck / confirm / reject / watch | 功能、限制条件、验证信号、反例、下次检查项 | 页面将研究判断与公司披露分开显示 |
-| firms[] | name、code、tag、fact、limit、sources | 每项来源为标题与巨潮 PDF 链接。链接路径带日期，页码用 #page=N 指定。标签概括该条证据，不作评级 |
+| firms[] | code、tag、fact、limit、sources | 简称由 StockStore 按六位股票代码查询。 每项来源为标题与巨潮 PDF 链接。链接路径带日期，页码用 #page=N 指定。标签概括该条证据，不作评级 |
 | firms[].case | 可选的以万米和亿元为单位的案例、同比百分数和集团营收 | 每环节最多一个。其他计量单位需另写换算与测试，避免直接套用 |
 | [industry.js](industry.js) | 用户的环节选择、搜索词和两个滑块 | 按环节定位公司，匹配的公司优先。浏览器根据实际节点位置绘制 SVG，窄屏保留分层按钮与上下游跳转 |
 

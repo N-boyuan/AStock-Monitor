@@ -530,7 +530,8 @@ function mountChart(tab){
       const ladder=[...new Set(Object.values(levels))].sort((a,b)=>b-a).map(n=>{
         const names=Object.keys(levels).filter(c=>levels[c]===n);
         return '<details class="board" '+(n>=3?"open":"")+'><summary>'+n+' 板 · '+names.length+' 家</summary><div>'+
-         names.map(c=>'<span>'+escapeText(market.names[c]||"")+" "+c.slice(3)+'</span>').join("")+'</div></details>';
+         names.map(c=>'<button class="ladderStock" aria-haspopup="dialog" data-stock="'+escapeText(c.slice(3))+'" data-day="'+day+'">'+
+           escapeText(StockStore.getStock(c).name)+" "+escapeText(c.slice(3))+'</button>').join("")+'</div></details>';
       }).join("");
       html=panel("昨日强势股今日表现",tableOf(supplementGuides["昨日强势股今日表现"].fields.map(f=>f[0]),groups),day)
         +panel("连板梯队",ladder||'<p>该日期无可用涨停记录</p>',day+" · 简称按最新名单");

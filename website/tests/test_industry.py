@@ -47,14 +47,13 @@ class IndustryTest(unittest.TestCase):
                     self.assertEqual(by_id[key]["stage"], n["stage"] + 1)
 
     def test_disclosures(self):
-        names = {}
         for n in (node for topic in self.topics.values() for node in topic["nodes"]):
             self.assertLessEqual(sum("case" in f for f in n["firms"]), 1)
             for firm in n["firms"]:
-                with self.subTest(company=firm["name"]):
+                with self.subTest(company=firm["code"]):
                     code = firm["code"]
                     self.assertRegex(code, r"^[0-9]{6}$")
-                    self.assertEqual(names.setdefault(code, firm["name"]), firm["name"])
+                    self.assertNotIn("name", firm, "简称由 StockStore 统一提供")
                     self.assertTrue(all(firm[k] for k in ("tag", "fact", "limit", "sources")))
                     for title, url in firm["sources"]:
                         self.assertTrue(title)

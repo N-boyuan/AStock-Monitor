@@ -1,34 +1,114 @@
 "use strict";
-// 按需加载，避免进入大盘或情绪页面时就下载所有行业历史序列。
-let boardRequest;
+// 分类行情、名单和日 K 共用请求。数据保存在各自的对象中，失败不缓存。
+const sectorAssets=(()=>{
+  const version=document.currentScript.dataset.snapshot;
+  const pending=new Map();
+  window.sectorParts={};
+  window.stockBars={};
+  function request(file,priority){
+    if(!pending.has(file)){
+      const script=document.createElement("script");
+      script.src=file+".js?v="+version;
+      script.fetchPriority=priority;
+      const promise=new Promise((resolve,reject)=>{
+        script.onload=()=>resolve();
+        script.onerror=()=>reject(Error("加载失败，请重试。"));
+        document.head.append(script);
+      }).finally(()=>{script.remove();pending.delete(file)});
+      pending.set(file,promise);
+    }
+    return pending.get(file);
+  }
+
+  async function part(key,priority="high"){
+    // 源目录中的 market.js 已含证监会行业，发布目录则单独按需读取。
+    if(key==="csrc"&&window.MARKET_DATA?.industries){
+      return {days:MARKET_DATA.sectorDays,items:MARKET_DATA.industries};
+    }
+    if(!(key in sectorParts)&&!window.BOARD_DATA){
+      try{await request("boards/"+key,priority)}
+      catch(err){
+        // 新检出的本地仓库可能尚未生成分片。线上请求失败绝不转去下载整份快照。
+        if(version!=="local")throw err;
+        if(!window.BOARD_DATA)await request("boards",priority);
+      }
+    }
+    const value=sectorParts[key]??(key==="members"?window.BOARD_DATA?.book:window.BOARD_DATA?.groups[key]);
+    if(!value)throw Error("暂无此项数据，请稍后重试。");
+    return value;
+  }
+
+  async function quotes(code){
+    const key=code.slice(-2);
+    if(!stockBars[key])await request("quotes/"+key,"high");
+    if(!stockBars[key])throw Error("日 K 数据未就绪，请重试。");
+    return stockBars[key][code]||[];
+  }
+  // 从连板梯队直接看股票时可并行取两份数据，避免先等名单再发日 K 请求。
+  function warmQuote(code){
+    if(version!=="local"&&!sectorParts.members)quotes(code).catch(()=>{});
+  }
+  return {part,quotes,warmQuote};
+})();
+
+const boardChoices={sw1:"申万一级",sw2:"申万二级",sw3:"申万三级",concept:"概念示例",csrc:"证监会行业"};
+function allowBoardWarmup(){
+  const net=navigator.connection;
+  return matchMedia("(hover:hover) and (pointer:fine)").matches&&!net?.saveData&&
+    !["slow-2g","2g"].includes(net?.effectiveType);
+}
+function warmBoard(key){
+  if(allowBoardWarmup())sectorAssets.part(key,"low").catch(()=>{});
+}
+
+// 直达时与公共行情并行。普通桌面访问仅空闲预取默认分类，手机等点击后加载。
+if(location.hash==="#sector")sectorAssets.part("sw2").catch(()=>{});
+else window.addEventListener("load",()=>{
+  if(!allowBoardWarmup())return;
+  const warmup=()=>{if(location.hash!=="#sector")warmBoard("sw2")};
+  if(window.requestIdleCallback)window.requestIdleCallback(warmup);
+  else setTimeout(warmup,500);
+},{once:true});
+document.addEventListener("pointerover",e=>{
+  if(e.pointerType!=="mouse")return;
+  if(e.target.closest('#tabs a[href="#sector"]'))warmBoard("sw2");
+  else if(e.target.closest("#sectorRows [data-board]"))warmBoard("members");
+});
+
 function showSectors(){
   const host=$("sectorPage");
-  let active=true,dispose;
-  const choices={sw1:"申万一级",sw2:"申万二级",sw3:"申万三级",concept:"概念示例",csrc:"证监会行业"};
-  function mount(key){
+  host.innerHTML='<div id="boardGroups" role="group" aria-label="板块分类">'+
+    Object.entries(boardChoices).map(([k,v])=>'<button data-group="'+k+'">'+v+'</button>').join("")+
+    '</div><div id="boardBody"></div>';
+  const body=$("boardBody"),buttons=all("#boardGroups button");
+  let version=0,dispose,selected;
+  async function mount(key){
+    if(selected===key)return;
+    selected=key;
+    const id=++version;
     dispose?.();
-    dispose=renderBoards(key,choices);
-    all("#boardGroups button").forEach(b=>b.onclick=()=>{
-      if(b.dataset.group!==key)mount(b.dataset.group);
-    });
+    dispose=null;
+    buttons.forEach(b=>b.setAttribute("aria-pressed",b.dataset.group===key));
+    body.innerHTML='<p role="status">正在加载'+boardChoices[key]+'行情…</p>';
+    text("asOf","正在加载行情");
+    let data;
+    try{
+      data=await sectorAssets.part(key);
+      if(!data.days?.length||!data.items?.length)throw Error("暂无完整数据。");
+    }catch(err){
+      if(id!==version)return;
+      selected=null;
+      text("asOf","行情未加载");
+      body.innerHTML='<p role="alert">'+boardChoices[key]+'行情加载失败。<button>点击重试</button></p>';
+      body.querySelector("button").onclick=()=>mount(key);
+      return;
+    }
+    // 慢请求完成时，用户可能已切换分类或离开页签。
+    if(id===version)dispose=renderBoards(key,data,body);
   }
-  const start=()=>{
-    if(!active)return;
-    mount(window.BOARD_DATA?.groups?.sw2?"sw2":"csrc");
-  };
-  if(window.BOARD_DATA)start();
-  else{
-    host.innerHTML='<p role="status">正在加载板块行情…</p>';
-    boardRequest??=new Promise(resolve=>{
-      const script=document.createElement("script");
-      script.src="boards.js?v=1";
-      script.onload=resolve;
-      script.onerror=()=>{boardRequest=null;resolve()};
-      document.head.append(script);
-    });
-    boardRequest.then(start);
-  }
-  return ()=>{active=false;dispose?.()};
+  buttons.forEach(b=>b.onclick=()=>mount(b.dataset.group));
+  mount("sw2");
+  return ()=>{version++;dispose?.()};
 }
 
 // 申万和概念直接使用发布方点位。申万偶有整日报表缺失，跨缺口只比较两端点位。
@@ -39,20 +119,15 @@ function boardReturns(item,first,last){
   return prices.slice(first,last+1).map(v=>v!=null&&start>0?100*(v/start-1):null);
 }
 
-function renderBoards(keyGroup,choices){
-  const host=$("sectorPage");
-  const groups=window.BOARD_DATA?.groups||{},board=groups[keyGroup];
-  const concept=keyGroup==="concept",labelGroup=choices[keyGroup];
+function renderBoards(keyGroup,data,host){
+  const board=keyGroup!=="csrc";
+  const concept=keyGroup==="concept",labelGroup=boardChoices[keyGroup];
   const source=board?(concept?"东方财富":"申万宏源研究"):"BaoStock";
   setSource(source);
   if(board)$("source").href=concept?"https://data.eastmoney.com/bkzj/gn.html":"https://www.swsresearch.com/institute_sw/allIndex/analysisIndex";
-  const days=board?.days||market.sectorDays||[],day=days.at(-1);
+  const days=data.days,day=days.at(-1);
   text("asOf","数据截至 "+(day||"暂无"));
-  const items=[...(board?.items||market.industries)].sort((a,b)=>a.name.localeCompare(b.name,"zh"));
-  if(!days.length||!items.length){
-    host.innerHTML="<p>暂无完整的行业数据，请更新市场快照。</p>";
-    return ()=>{};
-  }
+  const items=[...data.items].sort((a,b)=>a.name.localeCompare(b.name,"zh"));
   const periods=[5,10,20,60,120].filter(n=>n<days.length);
   const metrics=board?{
     daily:{label:"累计涨跌幅",unit:"%",desc:"相对区间首日前一个交易日的收盘点位计算，包含首日涨跌。缺少前收时采用首日公布的涨跌幅。"},
@@ -83,8 +158,6 @@ function renderBoards(keyGroup,choices){
   let first=periods.includes(60)?days.length-60:0,last=end,order="1",direction=-1;
   const selected=new Set(items);
   host.innerHTML=`
-    <div id="boardGroups" role="group" aria-label="板块分类">${Object.entries(choices).filter(([k])=>groups[k]||k==="csrc").map(([k,v])=>
-      '<button data-group="'+k+'" aria-pressed="'+(k===keyGroup)+'">'+v+'</button>').join("")}</div>
     <div class="heading"><h2>板块表现${helpButton("板块走势")}</h2>
       <div class="industry-actions">
         <button id="selectSectors" aria-haspopup="dialog"></button>
@@ -93,9 +166,9 @@ function renderBoards(keyGroup,choices){
         <button id="sectorExport">导出 CSV</button>
       </div>
     </div>
-    <div class="boardNote">${escapeText(note)}${!window.BOARD_DATA?" 其他板块行情暂未加载。":""}</div>
+    <div class="boardNote">${escapeText(note)}</div>
     <div id="sectorChart"></div>
-    <div class="section-title"><h2>板块排名${helpButton("板块排名")}</h2><span>截至 ${escapeText(day)} · 点击列名排序${board?"":" · 估值中位数仅计正值"}</span></div>
+    <div class="section-title"><h2>板块排名${helpButton("板块排名")}</h2><span>截至 ${escapeText(day)} · 点击板块查看成分股 · 点击列名排序${board?"":" · 估值中位数仅计正值"}</span></div>
     <section class="panel sectorTable"><div class="scroll"><table><thead><tr id="sort"></tr></thead>
       <tbody id="sectorRows"></tbody></table></div></section>
     <dialog id="sectorPicker">
@@ -162,6 +235,8 @@ function renderBoards(keyGroup,choices){
     $("sectorRows").innerHTML=rows.map(r=>"<tr>"+cols.map(c=>{
       const v=r[c];
       if(v==null)return "<td>—</td>";
+      if(c==="name")return '<td><button class="memberLink" aria-haspopup="dialog" data-board="'+
+        escapeText(board?r.code:"csrc/"+r.name)+'">'+escapeText(v)+'</button></td>';
       if(/^\d+$/.test(c))return '<td style="background:color-mix(in srgb,var(--'+(v>=0?"up":"down")+') '+Math.min(22,Math.abs(v)*3)+'%,transparent)">'+pct(v)+'</td>';
       return "<td>"+escapeText(formatted(v,c))+"</td>";
     }).join("")+"</tr>").join("");

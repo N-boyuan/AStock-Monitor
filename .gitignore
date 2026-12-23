@@ -23,6 +23,10 @@ __pycache__/
 !/website/boards.js
 !/website/indicators.js
 !/website/sectors.js
+!/website/stock-store.js
+!/website/stock-views.js
+!/website/stock-views.css
+!/website/stock_views.py
 !/website/industry-data.js
 !/website/industry-embodied.js
 !/website/industry-space.js
@@ -38,6 +42,7 @@ __pycache__/
 !/website/tests/
 /website/tests/*
 !/website/tests/test_update.py
+!/website/tests/test_stock_views.py
 !/website/tests/test_industry.py
 !/tests/
 /tests/*
@@ -57,6 +62,7 @@ __pycache__/
 !/src/data/index_fundamentals.py
 !/src/data/market_panel.py
 !/src/data/board_indices.py
+!/src/data/board_members.py
 !/src/data/quote_cache.py
 !/src/data/stock_days.py
 !/src/data/storage.py

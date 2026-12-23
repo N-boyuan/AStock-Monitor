@@ -19,6 +19,21 @@ def date_of(content):
     return json.loads(content.split(b"=", 1)[1].rstrip(b";\r\n"))["asOf"]
 
 
+def prefer_cloud(name, cloud, local):
+    """先比较截止日。同日发布时避免旧分支覆盖补长后的历史。"""
+    def coverage(content):
+        data = json.loads(content.split(b"=", 1)[1].rstrip(b";\r\n"))
+        if name == "website/data.js":
+            length = sum(map(len, data["series"].values()))
+        elif name == "website/boards.js":
+            # 旧版同日板块快照没有个股索引与日线。
+            length = data.get("book", {}).get("day", "")
+        else:
+            length = len(data.get("rows", []))
+        return data["asOf"], length
+    return coverage(cloud) >= coverage(local)
+
+
 def main(action):
     parent = None
     existing = set()
@@ -38,7 +53,7 @@ def main(action):
                 # 旧快照仅含行业日收益，不能覆盖已补齐历史行业指标的版本。
                 if name == "website/market.js" and b'"baseDay":' not in cloud:
                     continue
-                if date_of(cloud) >= date_of(Path(name).read_bytes()):
+                if prefer_cloud(name, cloud, Path(name).read_bytes()):
                     Path(name).write_bytes(cloud)
         return
 

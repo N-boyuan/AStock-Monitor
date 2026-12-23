@@ -41,7 +41,20 @@ def refresh_boards(series, rebuild=False):
         return
     updated = refresh(days,groups)
     if updated:
-        write_js(BOARDS, BOARD_PREFIX, dict(asOf=max(g["days"][-1] for g in updated.values()),groups=updated))
+        write_js(BOARDS, BOARD_PREFIX, dict(old, asOf=max(g["days"][-1] for g in updated.values()),groups=updated))
+
+
+def refresh_stock_views(offline=False):
+    from website.stock_views import build, split, stock_names
+    panel = snapshot(PANEL, PANEL_PREFIX)
+    boards = snapshot(BOARDS, BOARD_PREFIX)
+    prior = boards.get("book", {})
+    panel["names"] = stock_names(panel, prior)
+    prior.pop("names", None)
+    boards["book"] = build(panel, boards["groups"], prior, offline=offline)
+    write_js(PANEL, PANEL_PREFIX, panel)
+    write_js(BOARDS, BOARD_PREFIX, boards)
+    split(BOARDS.parent)
 
 
 def years_ago(day, n):
@@ -150,6 +163,8 @@ def status_report(indices, panel, boards):
         row("申万" + label, days[-1] if days else None)
     days = boards["groups"].get("concept", {}).get("days", [])
     row("概念样本", days[-1] if days else None)
+    if boards.get("book"):
+        row("个股日 K", boards["book"]["day"])
     for code, name in INDICES.items():
         rows = indices.get("fundamentals", {}).get(code, {}).get("rows", [])
         row(name + " 市净率与净资产收益率", rows[-1][0] if rows else None,
@@ -213,7 +228,11 @@ def market(series, *, offline=False, rebuild=False, batch=None):
             result["industries"] = old.get("industries", [])
             result["sectorDays"] = old.get("sectorDays", [])
             result["sectorDay"] = old.get("sectorDay")
-        result["names"] = {c:names[c] for levels in result["ladder"].values() for c in levels if c in names}
+        # 保留旧标的，避免退市、停牌或部分数据源暂缺时丢失历史简称。
+        from website.stock_views import stock_names
+        result["names"] = stock_names(old, {})
+        result["names"].update({c[-6:]:names[c] for levels in result["ladder"].values()
+                                for c in levels if c in names})
         result["sz"] = {}
         for code in ("399001","399006"):
             prior = old.get("sz", {}).get(code, [])
@@ -298,6 +317,9 @@ def main(args):
     if args.warm_cache:
         warm_published_cache()
         return
+    if args.stocks_only:
+        refresh_stock_views(args.offline)
+        return
     if args.offline:
         series = snapshot(TARGET,PREFIX)["series"]
     else:
@@ -310,6 +332,7 @@ def main(args):
         save(series, fundamentals=refresh_fundamentals(series, previous))
         refresh_boards(series, args.rebuild)
     market(series, offline=args.offline, rebuild=args.rebuild, batch=args.batch)
+    refresh_stock_views(args.offline)
     if args.ci_cache:
         for path in (TARGET,PANEL,BOARDS):
             atomic(saved/path.name, path.read_bytes())
@@ -319,6 +342,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="刷新指数和全市场指标")
     parser.add_argument("--status", action="store_true", help="只读三份快照，输出各来源覆盖日期，不联网更新")
     parser.add_argument("--warm-cache", action="store_true", help="只补齐已发布交易日的行情缓存，不改网页快照")
+    parser.add_argument("--stocks-only", action="store_true", help="使用已下载日线单独刷新板块名单及个股日 K")
     parser.add_argument("--offline", action="store_true", help="仅使用已保存指数及本地市场缓存")
     parser.add_argument("--rebuild", action="store_true", help="即使交易日未变也重算市场和行业")
     parser.add_argument("--batch", type=int, help="单次补取整日快照的最大天数，供 CI 分批预热")
