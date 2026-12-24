@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  # 本地通过 Git 推送快照后，只发布，不启动行情抓取或写入 Actions 缓存。
+  workflow_run:
+    workflows: ["Snapshot ready"]
+    branches: [snapshots]
+    types: [completed]
   schedule:
     # UTC 17:37 = 北京时间次日 01:37。每天只调度一次，留出晚间估值更新窗口。
     - cron: '37 17 * * *'
@@ -65,7 +70,10 @@ jobs:
     needs: refresh
     if: >-
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || needs.refresh.result == 'success')
+      (github.event_name == 'push' || needs.refresh.result == 'success' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     concurrency: market-pages
     runs-on: ubuntu-latest
     timeout-minutes: 15

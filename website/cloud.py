@@ -1,4 +1,4 @@
-"""供 Actions 在项目根目录运行。snapshots 分支只保存已公开的网页数据。"""
+"""供 Actions 与本地同步共用。保留快照分支的发布通知，仅更新三份网页数据。"""
 import argparse
 import json
 import os
@@ -9,6 +9,7 @@ from pathlib import Path
 
 FILES = ("website/data.js", "website/market.js", "website/boards.js")
 REF = "refs/heads/snapshots"
+NOTIFY = ".github/workflows/snapshot-ready.yml"
 
 
 def git(*args, env=None):
@@ -34,11 +35,23 @@ def prefer_cloud(name, cloud, local):
     return coverage(cloud) >= coverage(local)
 
 
-def main(action):
+def snapshot_tree(parent, existing):
+    """隔离暂存区。只沿用远端已有的通知文件，不从本地工作区提交工作流。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp)/"index"))
+        if parent and NOTIFY in existing:
+            blob = git("rev-parse", f"{parent}:{NOTIFY}").decode().strip()
+            git("update-index", "--add", "--cacheinfo", f"100644,{blob},{NOTIFY}", env=env)
+        git("add", "--", *FILES, env=env)
+        return git("write-tree", env=env).decode().strip()
+
+
+def main(action, *, validate=None, dry_run=False):
     parent = None
     existing = set()
     if git("ls-remote", "--heads", "origin", REF).strip():
-        git("fetch", "--depth=1", "origin", REF)
+        depth = ["--depth=1"] if os.environ.get("GITHUB_ACTIONS") == "true" else []
+        git("fetch", "--no-tags", *depth, "origin", REF)
         parent = git("rev-parse", "FETCH_HEAD").decode().strip()
         existing = set(git("ls-tree","-r","--name-only",parent).decode().splitlines())
     if action == "restore":
@@ -57,11 +70,13 @@ def main(action):
                     Path(name).write_bytes(cloud)
         return
 
-    # 单独建立临时索引，避免提交源码、原始行情、日志或运行环境。
-    with tempfile.TemporaryDirectory() as tmp:
-        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp)/"index"))
-        git("add", "--", *FILES, env=env)
-        tree = git("write-tree", env=env).decode().strip()
+    tree = snapshot_tree(parent, existing)
+    if validate:
+        validate({name:git("show", f"{tree}:{name}") for name in FILES},
+                 {name:git("show", f"{parent}:{name}") for name in FILES if name in existing})
+    if dry_run:
+        print("预演通过，未推送。")
+        return
     if parent:
         if tree == git("rev-parse", f"{parent}^{{tree}}").decode().strip():
             print("网页快照未变化")
@@ -70,10 +85,11 @@ def main(action):
             if name in existing and date_of(git("show", f"{parent}:{name}")) > date_of(Path(name).read_bytes()):
                 raise ValueError("拒绝发布更早的行情")
     args = ["-p", parent] if parent else []
-    commit = git("-c", "user.name=github-actions[bot]", "-c",
-                 "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-                 "commit-tree", tree, *args, "-m", "Refresh market snapshots").decode().strip()
+    identity = [] if validate else ["-c", "user.name=github-actions[bot]", "-c",
+                                              "user.email=41898282+github-actions[bot]@users.noreply.github.com"]
+    commit = git(*identity, "commit-tree", tree, *args, "-m", "Refresh market snapshots").decode().strip()
     git("push", "origin", f"{commit}:{REF}")
+    return commit
 
 
 if __name__ == "__main__":

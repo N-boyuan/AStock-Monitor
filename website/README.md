@@ -109,6 +109,17 @@ python website/update.py --status
 
 ## 刷新数据
 
+### 定时任务漏跑时手动补更
+
+Windows 下双击 [sync.cmd](sync.cmd)，或在项目根目录执行 `python website/sync.py`。首次使用先安装下方依赖，确认 Git 的 `origin` 指向自己的仓库并有推送权限。正常定时更新不调用此脚本。
+
+1. 运行本地更新，优先补最近缺少的交易日。指数与全市场截止日不同、测试失败或任一子来源比线上旧时停止推送。附加来源未更新时保留旧值，请核对终端显示的实际日期。
+2. 通过独立的 Git 暂存区，仅将 `website/data.js`、`website/market.js`、`website/boards.js` 推送到 `snapshots`。不提交当前分支、工作区、回测数据库、持仓或源数据。相同内容不产生新提交。并发推送冲突时停止，不强制覆盖。
+3. 新快照推送后，在 [GitHub Actions](https://github.com/N-boyuan/AStock-Monitor/actions) 先运行 `Snapshot ready`，再由主分支的 `Update market and deploy Pages` 只执行 `publish`。网站从最新快照生成分片，校验通过并发布后即可刷新查看。控制台出现“已推送”表示 Git 上传成功，网站可能仍在部署。
+4. 此路径不会重新抓行情。下次定时或手动运行完整更新时，再按已发布交易日补齐 Actions 的 DuckDB 缓存。快照分支保留固定的 `.github/workflows/snapshot-ready.yml`，日常只更新三个数据文件。新建快照分支时需将主分支的同名通知文件一次性装入该分支。
+
+可用 `python website/sync.py --dry-run` 执行本地更新与检查但不推送。网络中断后可用 `python website/sync.py --retry` 重新检查并推送已生成的快照，跳过重新取数。两项可合用。要在本地单独检查并补足行情缓存，执行 `python website/update.py --warm-cache`。
+
 在项目根目录使用 Python 3.11 或更高版本。更新器依赖 BaoStock 和 DuckDB，版本见 [requirements.txt](../requirements.txt)。
 
 ```powershell

@@ -13,6 +13,7 @@ __pycache__/
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/pages.yml
+!/.github/workflows/snapshot-ready.yml
 !/requirements.txt
 !/website/
 /website/*
@@ -38,10 +39,13 @@ __pycache__/
 !/website/README.md
 !/website/update.py
 !/website/cloud.py
+!/website/sync.py
+!/website/sync.cmd
 !/website/schedule.ps1
 !/website/tests/
 /website/tests/*
 !/website/tests/test_update.py
+!/website/tests/test_sync.py
 !/website/tests/test_stock_views.py
 !/website/tests/test_industry.py
 !/tests/

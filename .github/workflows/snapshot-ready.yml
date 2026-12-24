@@ -1,0 +1,17 @@
+name: Snapshot ready
+
+# snapshots 分支只发出通知。发布权限和构建代码均由 main 上的 pages.yml 管理。
+on:
+  push:
+    branches: [snapshots]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Record snapshot revision
+        run: echo "Snapshot $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

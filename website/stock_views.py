@@ -162,6 +162,9 @@ def split(directory, source=None):
         index = (source / "index.html").read_text(encoding="utf-8")
         index = index.replace('data-snapshot="local"', f'data-snapshot="{version}"')
         index = index.replace("market.js?v=local", f"market.js?v={version}")
+        # 指数数据可单独变化，避免浏览器沿用上次发布的日期和点位。
+        data_version = sha256((source / "data.js").read_bytes()).hexdigest()[:16]
+        index = index.replace('src="data.js?v=local"', f'src="data.js?v={data_version}"')
         (directory / "index.html").write_text(index, encoding="utf-8")
 
 

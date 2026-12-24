@@ -81,6 +81,7 @@ class StockViewTests(unittest.TestCase):
             market = {"industries":[{"name":"农业"}], "sectorDays":group["days"], "rows":[]}
             (root / "boards.js").write_text(update.BOARD_PREFIX + json.dumps(payload), encoding="utf8")
             (root / "market.js").write_text(update.PANEL_PREFIX + json.dumps(market), encoding="utf8")
+            (root / "data.js").write_text(update.PREFIX + "{}", encoding="utf8")
             (root / "index.html").write_bytes((stock_views.SITE / "index.html").read_bytes())
             stock_views.split(public, root)
             self.assertEqual(update.snapshot(root / "market.js", update.PANEL_PREFIX), market)
@@ -92,6 +93,10 @@ class StockViewTests(unittest.TestCase):
             page = (public / "index.html").read_text(encoding="utf8")
             self.assertRegex(page, r'data-snapshot="[a-f0-9]{16}"')
             self.assertNotIn('data-snapshot="local"',page)
+            self.assertRegex(page, r'src="data\.js\?v=[a-f0-9]{16}"')
+            (root / "data.js").write_text(update.PREFIX + '{"asOf":"2026-01-06"}', encoding="utf8")
+            stock_views.split(public, root)
+            self.assertNotEqual(page, (public / "index.html").read_text(encoding="utf8"))
 
     def test_snapshot_member_and_price_integrity(self):
         book = update.snapshot(update.BOARDS, update.BOARD_PREFIX).get("book")
