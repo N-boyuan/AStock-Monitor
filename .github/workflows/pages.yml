@@ -1,0 +1,133 @@
+name: Update market and deploy Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  # 本地通过 Git 推送快照后，只发布，不启动行情抓取或写入 Actions 缓存。
+  workflow_run:
+    workflows: ["Snapshot ready"]
+    branches: [snapshots]
+    types: [completed]
+  schedule:
+    # UTC 17:37 = 北京时间次日 01:37。每天只调度一次，留出晚间估值更新窗口。
+    - cron: '37 17 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    if: github.repository == 'N-boyuan/AStock-Monitor' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    concurrency: market-refresh
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Record refresh start
+        run: |
+          echo "行情任务开始时间 $(TZ=CST-8 date '+%F %T')（北京时间，${{ github.event_name }}）" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        id: market-cache
+        with:
+          path: |
+            workspace/cache
+            workspace/archive/market
+          key: daily-bars-v3-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: daily-bars-v3-
+      # 缓存版本与路径相关。首次迁移按原路径恢复 v2，此后只保存 v3。
+      - uses: actions/cache/restore@v4
+        if: steps.market-cache.outputs.cache-matched-key == ''
+        id: legacy-cache
+        with:
+          path: |
+            src/backtests/cache/market.duckdb
+            src/backtests/cache/market.duckdb.wal
+            workspace/market/data
+          key: daily-bars-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: daily-bars-v2-
+      - name: Migrate previous market cache
+        if: steps.legacy-cache.outputs.cache-matched-key != ''
+        run: |
+          mkdir -p workspace/cache/market
+          if [ -d src/backtests/cache ]; then
+            mv -T src/backtests/cache workspace/cache/db
+          fi
+          if [ -d workspace/market/data ]; then
+            mv -T workspace/market/data workspace/cache/market/data
+          fi
+      - name: Restore snapshots and fill missing trading days
+        id: warm
+        # 用进程超时给后续缓存保存留时间，避免整项任务到达 350 分钟上限。
+        run: |
+          python -m src.data.storage
+          python website/cloud.py restore
+          timeout -k 30s 215m python -u website/update.py --warm-cache
+      - name: Refresh and verify daily market data
+        run: |
+          timeout -k 30s 100m python -u website/update.py
+          python -m unittest discover -s website/tests
+          python website/cloud.py save
+      # 单个交易日独立提交。若后续请求失败，保留已入库的交易日供下一次续传。
+      - name: Save market cache including completed days
+        if: >-
+          ${{ !cancelled() && steps.market-cache.outcome == 'success' &&
+              steps.warm.outcome != 'skipped' && hashFiles('workspace/cache/db/market.duckdb') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            workspace/cache
+            workspace/archive/market
+          key: ${{ steps.market-cache.outputs.cache-primary-key }}
+
+  publish:
+    needs: refresh
+    if: >-
+      always() && !cancelled() && github.repository == 'N-boyuan/AStock-Monitor' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || needs.refresh.result == 'success' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    concurrency: market-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Check and stage public assets
+        run: |
+          python -m src.data.storage
+          python website/cloud.py restore
+          python website/update.py --status >> "$GITHUB_STEP_SUMMARY"
+          python -m unittest discover -s tests -p test_csindex.py
+          python -m unittest discover -s website/tests
+          mkdir -p "$RUNNER_TEMP/pe-site"
+          cp website/{style.css,logo.svg,app.js,data.js,indicators.js,sectors.js,industry.css,industry-data.js,industry-embodied.js,industry-space.js,industry.js} "$RUNNER_TEMP/pe-site/"
+          cp website/{stock-store.js,stock-views.js,stock-views.css} "$RUNNER_TEMP/pe-site/"
+          python website/stock_views.py "$RUNNER_TEMP/pe-site"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pe-site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Record publication time
+        run: |
+          echo "网站发布完成时间 $(TZ=CST-8 date '+%F %T')（北京时间）" >> "$GITHUB_STEP_SUMMARY"

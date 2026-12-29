@@ -1,0 +1,62 @@
+.ladderStock{background:var(--faint);padding:6px 10px;color:var(--soft);border-radius:6px}
+.ladderStock:is(:hover,:focus-visible),.memberLink:hover,.stockTags button:hover{background:var(--tint);color:var(--blue)}
+.memberLink{color:var(--blue);font:inherit;text-align:left;line-height:1.6;padding:3px 5px;margin-left:-5px}
+.memberLink small{color:var(--muted);font-size:12px}
+#stockPreview,#stockDialog{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 55px #0717292b}
+#stockPreview{position:fixed;z-index:150;pointer-events:none;width:min(336px,95vw);padding:16px;max-height:96dvh;overflow:hidden}
+#stockPreview>b{font-size:16px}
+#stockDialog{width:min(720px,95vw);max-width:none;padding:0;max-height:91dvh}
+#stockDialog[open]{display:flex;flex-direction:column;overflow:hidden}
+body:has(#stockDialog[open]){overflow:hidden}
+.stockHead,.stockFilter,.stockQuote,.kReadout,.kPeriods,.stockTags{display:flex;gap:10px;align-items:center}
+.stockHead{padding:13px 22px;border-bottom:1px solid var(--line);flex:none}
+#stockTitle{font-size:19px;line-height:1.4;overflow-wrap:anywhere}
+#stockBack{color:var(--blue);padding:7px;white-space:nowrap}
+#stockClose{font-size:24px;width:34px;height:34px;margin-left:auto;flex:none}
+#stockContent{padding:16px 24px 22px;overflow:auto;overscroll-behavior:contain}
+.stockMeta{font-size:12px;color:var(--muted);line-height:1.7}
+.stockQuote{margin:3px 0;flex-wrap:wrap;gap:6px}
+.stockQuote strong{font-size:24px;line-height:1.3}
+.stockQuote span{color:var(--soft);margin-left:auto;font-size:12px}
+.stockTags{flex-wrap:wrap;gap:7px;margin-top:8px}
+.stockTags>button,.stockTags>span{background:var(--faint);border-radius:7px;line-height:1.55;padding:6px 10px;color:var(--ink)}
+.stockTags small{font-size:11px;margin-right:7px;color:var(--soft)}
+.stockTags>button{color:var(--blue)}
+.stockTree{margin:14px 0 6px}
+.stockTree>span{padding:0;background:none;color:var(--muted)}
+.stockTree strong{font-size:14px}
+.stockChildren{max-height:19dvh;overflow:auto}
+.stockChildren button,.stockTree button{font-size:13px;padding:4px 8px}
+#stockPreview .stockTags{gap:4px}
+#stockPreview .stockTags>span{font-size:12px;padding:3px 6px}
+#stockPreview .stockQuote strong{font-size:19px}
+.kBlock{position:relative;margin-bottom:15px;border-bottom:1px solid var(--line);padding-bottom:14px}
+.kBlock .stockQuote{padding-right:145px}
+.kPeriods{gap:4px;position:absolute;top:0;right:0}
+.kPeriods button{padding:6px 10px;color:var(--soft);font-size:13px}
+.kPeriods button[aria-pressed=true]{color:var(--blue);background:var(--tint);font-weight:600}
+.kReadout{margin-top:14px;padding:9px 12px;flex-wrap:wrap;gap:5px 15px;background:var(--faint);border-radius:8px;color:var(--soft);font-size:13px}
+.kReadout strong,.kReadout b{color:var(--ink);font-weight:600}
+.kPlot{width:100%;cursor:crosshair;touch-action:pan-y;margin-top:8px}
+.kPlot svg{display:block;width:100%;fill:var(--muted);font-size:11px}
+.stockFilter{margin:12px 0;justify-content:space-between}
+.stockFilter input{border:1px solid var(--line);border-radius:9px;padding:9px 12px;color:var(--ink);background:var(--paper);font:inherit;min-width:0;flex:1}
+.stockFilter b{font-size:13px;white-space:nowrap;color:var(--soft)}
+.memberList{max-height:58dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px}
+.memberList table{width:100%;min-width:0}
+.memberList th,.memberList td{padding:9px 13px}
+.memberList thead{position:sticky;top:0;background:var(--faint);z-index:1}
+.memberList tr:hover{background:var(--faint)}
+@media(max-width:600px){
+  .stockHead{padding:10px 12px;gap:6px}
+  #stockTitle{font-size:16px}
+  #stockContent{padding:12px}
+  .memberList :is(th,td){font-size:12px;padding:8px 6px}
+  .memberList td:first-child{white-space:normal}
+  .memberLink small{display:block}
+  .kBlock .stockQuote{padding:0}
+  .kPeriods{position:static;margin-top:8px}
+  .kReadout{font-size:12px;gap:4px 8px;padding:7px;margin-top:6px}
+  .kReadout b{width:100%}
+  .stockFilter input{font-size:16px}
+}
